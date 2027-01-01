@@ -47,7 +47,7 @@ import {
 } from '@/stores'
 import { getServices } from '@/services/registry'
 import { formatDateTime } from '@/utils/date'
-import { isHttpUrl } from '@/utils/browser'
+import { isAppsScriptUrl } from '@/domain/settingsRules'
 import { cn } from '@/utils/cn'
 
 const AGENT_SOURCE_LABELS: Record<InboxFolder, { title: string; subtitle: string }> = {
@@ -136,7 +136,11 @@ export function SettingsScreen() {
 
   const handleThemeSelect = async (theme: ThemePreference) => {
     applyThemeToDom(theme)
-    await saveSettings({ ...savedSettings, theme })
+    try { await saveSettings({ ...savedSettings, theme }) } catch {
+      applyThemeToDom(savedSettings.theme)
+      toast.error('Chưa lưu được giao diện.')
+      return
+    }
     if (edited) setEdited({ ...edited, theme })
   }
 
@@ -146,7 +150,10 @@ export function SettingsScreen() {
       toast.error('Vui lòng kiểm tra lại các trường cấu hình chưa hợp lệ.')
       return
     }
-    await saveSettings(draft)
+    try { await saveSettings(draft) } catch(err) {
+      toast.error(err instanceof Error ? err.message : 'Không lưu được cấu hình.')
+      return
+    }
     setEdited(null)
     toast.success('Đã lưu cấu hình ứng dụng.')
   }
@@ -214,9 +221,9 @@ export function SettingsScreen() {
     )
     if (spoken) {
       toast.info(
-        speechSupported
+        speechSupported && voices.length
           ? `Đọc thử giọng nói: "${spoken}"`
-          : `Mô phỏng câu đọc: "${spoken}"`,
+          : `Chưa có giọng tiếng Việt ngoại tuyến. Mẫu "${spoken}"`,
       )
     }
   }
@@ -353,8 +360,8 @@ export function SettingsScreen() {
                       disabled={syncingOrders}
                       onClick={() =>
                         void syncOrders().then(() =>
-                          toast.success('Đã đọc lại dữ liệu mẫu Google Sheets.'),
-                        )
+                          toast.success('Đã đọc lại dữ liệu Google Sheets.'),
+                        ).catch(err=>toast.error(err.message))
                       }
                       className="ml-2 shrink-0 font-medium text-blue-700 hover:underline dark:text-blue-400 cursor-pointer"
                     >
@@ -388,7 +395,7 @@ export function SettingsScreen() {
                     variant="outline"
                     size="md"
                     data-testid="btn-test-open-apps-script"
-                    disabled={!isHttpUrl(draft.sheets.appsScriptUrl)}
+                    disabled={!isAppsScriptUrl(draft.sheets.appsScriptUrl) || (!getServices().isMock && draft.sheets.appsScriptUrl !== savedSettings.sheets.appsScriptUrl)}
                     onClick={() =>
                       void getServices().browserAgent.openExternal(draft.sheets.appsScriptUrl.trim())
                     }
@@ -416,7 +423,7 @@ export function SettingsScreen() {
                     onClick={() =>
                       setDraft({
                         ...draft,
-                        sheets: { ...DEFAULT_SHEETS_CONFIG },
+                        sheets: getServices().isMock ? { ...DEFAULT_SHEETS_CONFIG } : savedSettings.sheets,
                       })
                     }
                   >
@@ -462,7 +469,7 @@ export function SettingsScreen() {
                 onClick={() =>
                   void reconnectAllAgents().then(() =>
                     toast.info(
-                      'Chế độ mô phỏng: chưa có tiến trình Browser Agent thật để giữ kết nối.',
+                      getServices().isMock ? 'Chế độ mô phỏng: chưa có tiến trình Browser Agent thật để giữ kết nối.' : 'Đã kiểm tra lại. Xem trạng thái từng tab.',
                     ),
                   )
                 }
@@ -472,6 +479,11 @@ export function SettingsScreen() {
               </Button>
             </div>
 
+            {getServices().live && <label className="mt-2 block text-xs">
+              Tên tài khoản Instagram của shop (không có @)
+              <Input value={draft.instagramAccount ?? ''} maxLength={30} autoComplete="off"
+                onChange={e=>setDraft({...draft,instagramAccount:e.target.value.trim().replace(/^@/,'')})}/>
+            </label>}
             <div className="mt-3 space-y-2">
               {(['primary', 'general', 'requests'] as InboxFolder[]).map((source) => {
                 const state = agentSources[source]
@@ -521,8 +533,8 @@ export function SettingsScreen() {
 
             <div className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
               Ứng dụng <strong>không</strong> yêu cầu nhập mật khẩu Instagram, Cookie, Access Token
-              hay API Key của Meta. Khi Backend được tích hợp, bạn chỉ cần đăng nhập trực tiếp trên
-              cửa sổ Chrome của máy tính.
+              hay API Key của Meta. Đăng nhập trực tiếp trong Chrome, lưu tên tài khoản rồi nhấn Kết nối lại.
+              Mở hội thoại có thể khiến Instagram đánh dấu đã xem.
             </div>
           </section>
 

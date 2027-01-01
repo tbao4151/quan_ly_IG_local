@@ -56,7 +56,7 @@ export function matchOrdersForName(displayName: string, orders: Order[], manualO
 
   if (manualOrderId) {
     const manual = candidates.find((o) => o.id === manualOrderId)
-    if (manual) return { status: 'matched', order: manual, candidates, manual: true }
+    if (manual && (isActiveOrder(manual) || !candidates.some(isActiveOrder))) return { status: 'matched', order: manual, candidates, manual: true }
   }
 
   if (candidates.length === 0) return { status: 'none', candidates, manual: false }

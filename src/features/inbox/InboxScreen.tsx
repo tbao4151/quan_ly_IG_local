@@ -1,3 +1,4 @@
+import { getServices } from '@/services/registry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildConversationView,
@@ -36,6 +37,7 @@ export function InboxScreen() {
   const searchQuery = useInboxStore((s) => s.searchQuery)
   const loadingConversations = useInboxStore((s) => s.loadingConversations)
   const loadingMessagesId = useInboxStore((s) => s.loadingMessagesId)
+  const queued=useInboxStore(s=>s.queued)
   const sendingMessage = useInboxStore((s) => s.sendingMessage)
   const movingConversationId = useInboxStore((s) => s.movingConversationId)
   const error = useInboxStore((s) => s.error)
@@ -53,6 +55,7 @@ export function InboxScreen() {
   const setSearchQuery = useInboxStore((s) => s.setSearchQuery)
 
   const orders = useOrdersStore((s) => s.orders)
+  const orderError = useOrdersStore(s=>s.error)
   const syncingOrders = useOrdersStore((s) => s.syncing)
   const syncOrders = useOrdersStore((s) => s.syncOrders)
   const setSelectedDate = useOrdersStore((s) => s.setSelectedDate)
@@ -130,6 +133,7 @@ export function InboxScreen() {
 
   return (
     <div data-testid="screen-inbox" className="flex h-full w-full flex-col overflow-hidden">
+      {getServices().live && orderError && <div role="status" className="px-3 text-xs text-amber-700 dark:text-amber-300">Đối chiếu đơn chưa cập nhật. {orderError}</div>}
       <PriorityBar
         counts={priorityCounts}
         activeFilter={priorityFilter}
@@ -173,10 +177,12 @@ export function InboxScreen() {
         />
 
         <ChatPanel
+          key={selectedId ?? 'none'}
           view={activeView}
           messages={selectedId ? (messagesByConversation[selectedId] ?? []) : []}
           loadingMessages={Boolean(selectedId && loadingMessagesId === selectedId)}
           sending={sendingMessage}
+          queued={queued}
           moving={Boolean(selectedId && movingConversationId === selectedId)}
           now={now}
           onSendMessage={async (input) => {
@@ -213,8 +219,9 @@ export function InboxScreen() {
               onChange={setInboxRightWidth}
             />
             <OrderInfoPanel
+              key={JSON.stringify([selectedId,activeView?.match.order?.version,orderError])}
               width={effectiveRightWidth}
-              view={activeView}
+              view={orderError && activeView ? {...activeView,canConfirmDeposit:false} : activeView}
               syncing={syncingOrders}
               movingFolder={Boolean(selectedId && movingConversationId === selectedId)}
               onCollapse={toggleInboxRightPanel}
@@ -226,7 +233,9 @@ export function InboxScreen() {
               onOpenOrderInTable={handleOpenOrderInTable}
               onConfirmDepositMoveGeneral={async () => {
                 if (!selectedId) return
-                await moveToGeneral(selectedId)
+                const order=activeView?.match.order
+                if(!order || orderError) throw new Error('Cần đồng bộ đơn trước khi xác nhận.')
+                await moveToGeneral(selectedId, order)
               }}
             />
           </>

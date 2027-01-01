@@ -21,7 +21,7 @@ export function addDays(iso: string, days: number): string {
 }
 
 export function isValidISODate(iso: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(parseISODate(iso).getTime())
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && toISODate(parseISODate(iso)) === iso
 }
 
 /** 01/01/2027 */
@@ -65,10 +65,14 @@ export function parseSheetDate(value: unknown): string {
     const month = Number(vn[2])
     let year = Number(vn[3])
     if (year < 100) year += 2000
-    return `${year}-${pad(month)}-${pad(day)}`
+    const result = `${year}-${pad(month)}-${pad(day)}`
+    return isValidISODate(result) ? result : ''
   }
   const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)
-  if (iso) return `${iso[1]}-${pad(Number(iso[2]))}-${pad(Number(iso[3]))}`
+  if (iso) {
+    const result = `${iso[1]}-${pad(Number(iso[2]))}-${pad(Number(iso[3]))}`
+    return isValidISODate(result) ? result : ''
+  }
   return ''
 }
 
@@ -88,7 +92,7 @@ export function parseSheetTime(value: unknown): string {
 /** Combines an ISO date and an HH:mm time into a Date, or null if time is not parseable. */
 export function combineDateTime(iso: string, time: string): Date | null {
   const m = time.match(/^(\d{1,2}):(\d{2})/)
-  if (!iso || !m) return null
+  if (!isValidISODate(iso) || !m || Number(m[1]) > 23 || Number(m[2]) > 59 || m[0] !== time) return null
   const d = parseISODate(iso)
   d.setHours(Number(m[1]), Number(m[2]), 0, 0)
   return d

@@ -71,7 +71,7 @@ export function DepositConfirmDialog({
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Còn lại trên Sheets:</span>
             <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
-              {formatVnd(order.remaining)}
+              {order.remainingText ?? formatVnd(order.remaining)}
             </span>
           </div>
         </div>

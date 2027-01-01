@@ -248,18 +248,24 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   },
 
   markRead: async (id) => {
+    const live=getServices().live
+    if(live) return set({items:await live.mark([id])})
     const next = get().items.map((n) => (n.id === id ? { ...n, read: true } : n))
     set({ items: next })
     await persist(next, get().firedKeys)
   },
 
   markAllRead: async () => {
+    const live=getServices().live
+    if(live) return set({items:await live.mark(get().items.map(n=>n.id))})
     const next = get().items.map((n) => ({ ...n, read: true }))
     set({ items: next })
     await persist(next, get().firedKeys)
   },
 
   clearAll: async () => {
+    const live=getServices().live
+    if(live) return set({items:await live.clear()})
     set({ items: [] })
     await persist([], get().firedKeys)
   },

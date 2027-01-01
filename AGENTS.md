@@ -72,42 +72,29 @@ Chi tiết đầy đủ nằm tại `docs/BUSINESS_RULES.md`. Tóm tắt các b�
 
 ```text
 src/
-├── app/App.tsx                   # Khởi tạo ứng dụng, đăng ký event listeners & bộ đếm nhắc việc
+├── app/App.tsx                   # Khởi tạo và nhận cập nhật từ workspace.ts
 ├── types/                        # TypeScript interfaces (inbox, order, notification, settings)
 ├── domain/                       # Pure business rules & Google Sheets adapter (không phụ thuộc React)
 ├── services/
 │   ├── interfaces/index.ts       # 7 hợp đồng service chuẩn cho Backend triển khai
-│   ├── mock/                     # Mock implementations đang chạy ở giai đoạn Frontend
+│   ├── mock/                     # Mock cho dev/test, Web Speech chỉ chọn giọng local
 │   └── registry.ts               # Composition root duy nhất: getServices() / setServices()
 ├── stores/                       # Zustand stores (inbox, orders, notifications, settings, agent, navigation)
 ├── components/                   # Design system primitives (ui/), shared modals/widgets, desktop layout
 └── features/                     # 4 màn hình: inbox/, orders/, notifications/, settings/
 ```
 
-### Các service cần Codex thay thế bằng kết nối thật
+### Backend local
 
-Toàn bộ UI chỉ gọi qua `getServices()` tại `src/services/registry.ts` (xem chi tiết tại `docs/BACKEND_HANDOFF.md`):
+- Xem server/, src/services/live.ts và src/app/workspace.ts. Dùng Fastify cùng origin, Zod và node:sqlite trên Node 24.15+. Chạy UI và backend đã build bằng run.bat. Không phục vụ dist-ssr qua HTTP.
+- Không thêm đường dẫn ghi theo dòng tùy ý. Giữ đối chiếu mã và phiên bản, từ chối ô công thức, ô gộp và validation không hỗ trợ. Đơn chỉ nằm trong cache RAM.
+- Giữ lệnh Instagram qua CommandQueue và DOM Chrome. Không tự mở thread khi khởi động. Chặn lệnh nếu chưa xác minh được tài khoản, nguồn và hội thoại. Phải dừng khi login_required. Không retry hành động chưa rõ kết quả.
+- Chỉ dev và test dùng mock. E2E production dùng fixture localhost riêng. Không dùng tài khoản thật trong CI. Đọc docs/IMPLEMENTATION_PROGRESS.md trước khi tiếp quản và cập nhật sau từng đợt.
+- Kiểm tra npm audit, các lệnh ở mục 7 và trạng thái CI. Không đưa URL riêng, nội dung khách, profile, khóa, SQLite hoặc log vào Git.
 
-1. `InboxService` → kết nối tới Browser Agent điều khiển Instagram Direct trên Chrome.
-2. `BrowserAgentService` → quản lý 3 tab Instagram (`Chính`, `Chung`, `Chờ / Spam`), trạng thái kết nối, mở hội thoại/link ngoài và cập nhật `run.bat` để khởi chạy quy trình Backend + Chrome profile cục bộ.
-3. `GoogleSheetsService` → đọc dòng 2..N và validation cột D từ Google Sheets thật, ghi đơn lẻ ô `B<row>` (`Gói`) và `D<row>` (`Tình trạng`).
-4. `OrderService` → có thể tái sử dụng trực tiếp class `SheetOrderService` (`src/services/mock/SheetOrderService.ts`) vì class này chỉ phụ thuộc vào interface `GoogleSheetsService` và `mapSheetRows`!
-5. `SettingsService` & `NotificationService` → hiện lưu `localStorage`; có thể giữ nguyên hoặc đồng bộ sang file JSON cục bộ của Backend để dùng chung giữa Backend và UI.
-6. `SpeechService` → hiện dùng `WebSpeechService` (Web Speech API tiếng Việt trên Chrome); có thể giữ nguyên hoặc bổ sung TTS fallback nếu cần.
+## 6. Cấu hình Google Sheets
 
-Khi tích hợp thật hoàn tất, đổi cờ `isMock: false` trong `AppServices` tại `src/services/registry.ts`.
-
----
-
-## 6. Cấu hình Google Sheets mặc định trong dự án
-
-Cấu hình mặc định hiện đặt tại `src/domain/settingsRules.ts` (`DEFAULT_SHEETS_CONFIG`) và có thể đổi trực tiếp trên màn hình **Cài đặt**:
-
-- **Google Sheets URL:** `https://docs.google.com/spreadsheets/d/1QPXlZgk5rWOo4wEYvsHY9-gbzQc2CmrUqL6hWkHY3yQ/edit?usp=sharing`
-- **Tên tab mẫu:** `T12_26` (người dùng đặt tên tab theo tháng như `T12_26`, `T01_27`...)
-- **Google Apps Script tạo đơn:** `https://script.google.com/macros/s/AKfycbzMq-G9KeQHg4tDDFuZybgBpE7ykmfIaNgFNAPgwrLjEJrtADR-on2vSnbAKpAipJu_/exec`
-
----
+Đường dẫn riêng chỉ lưu cục bộ. Xem `docs/GOOGLE_SHEETS_SETUP.md`. Chỉ đổi tab theo lựa chọn người dùng.
 
 ## 7. Quy tắc chỉnh sửa code và lệnh kiểm tra
 

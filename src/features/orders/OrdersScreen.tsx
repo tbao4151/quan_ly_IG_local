@@ -71,7 +71,7 @@ export function OrdersScreen() {
   const handleSync = async () => {
     try {
       await syncOrders()
-      toast.success('Đã đồng bộ lại dữ liệu đơn hàng từ Google Sheets (mô phỏng).')
+      toast.success('Đã đồng bộ lại dữ liệu đơn hàng từ Google Sheets.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Đồng bộ thất bại.')
     }
@@ -136,11 +136,15 @@ export function OrdersScreen() {
         onCreateOrder={() => void launchCreateOrder()}
       />
 
+      {error && orders.length > 0 && <p role="status" className="px-3 text-xs text-amber-700 dark:text-amber-300">
+        Dữ liệu cũ, chỉ đọc. {lastSyncAt && new Date(lastSyncAt).toLocaleString('vi-VN')} · {error}
+      </p>}
       <OrdersTable
         orders={visibleOrders}
         statusOptions={statusOptions}
         loading={loading}
-        error={error}
+        error={orders.length ? null : error}
+        stale={!!error}
         updatingIds={updatingIds}
         highlightedOrderId={highlightedOrderId}
         hasActiveFilters={filter !== 'all' || searchQuery.trim().length > 0}

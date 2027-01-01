@@ -42,7 +42,7 @@ const STATUS_TRIGGER_STYLE: Record<StatusTone, string> = {
 
 export function OrdersTable({
   orders,
-  statusOptions,
+  statusOptions, stale,
   loading,
   error,
   updatingIds,
@@ -56,6 +56,7 @@ export function OrdersTable({
   onAcknowledgeHighlight,
 }: {
   orders: Order[]
+  stale?: boolean
   statusOptions: OrderStatus[]
   loading: boolean
   error: string | null
@@ -177,14 +178,15 @@ export function OrdersTable({
 
         <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
           {orders.map((order) => {
-            const busy = Boolean(updatingIds[order.id])
+            const busy = stale || Boolean(updatingIds[order.id]) || (order.allowedStatuses !== undefined && !order.version)
             const cancelled = isCancelledOrder(order)
             const tone = statusTone(order.status)
             const noteExists = hasNote(order)
             const infoLines = (order.info ?? '').split(/\r?\n/).filter((l) => l.trim().length > 0)
-            const options = statusOptions.includes(order.status)
-              ? statusOptions
-              : [order.status, ...statusOptions].filter(Boolean)
+            const allowed = order.allowedStatuses ?? statusOptions
+            const options = allowed.includes(order.status)
+              ? allowed
+              : [order.status, ...allowed].filter(Boolean)
             const isHighlighted = highlightedOrderId === order.id
 
             return (
@@ -207,7 +209,7 @@ export function OrdersTable({
                   <div className="flex items-center justify-center">
                     <Checkbox
                       checked={order.packed}
-                      disabled={busy}
+                      disabled={busy || order.canPack === false}
                       data-testid={`order-packed-${order.id}`}
                       aria-label={`Đánh dấu đã gói hoa cho ${order.customerName}`}
                       onCheckedChange={(checked) => onTogglePacked(order, checked === true)}
@@ -219,7 +221,7 @@ export function OrdersTable({
                 <td className="px-2 py-2 align-top">
                   <Select
                     value={order.status}
-                    disabled={busy}
+                    disabled={busy || !allowed.length}
                     onValueChange={(next) => onChangeStatus(order, next)}
                   >
                     <SelectTrigger
@@ -306,7 +308,7 @@ export function OrdersTable({
                       : 'text-slate-500 dark:text-slate-400',
                   )}
                 >
-                  {formatMoney(order.remaining)}
+                  {order.remainingText ?? formatMoney(order.remaining)}
                 </td>
 
                 {/* 12. Note */}

@@ -14,11 +14,12 @@ import {
   useSettingsStore,
   applyThemeToDom,
 } from '@/stores'
+import { connectWorkspace } from './workspace'
 import { getServices } from '@/services/registry'
 import { getNow, onTimeOffsetChange } from '@/utils/clock'
 
 const SHOW_DEMO_TOOLS =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_TOOLS === 'true'
+  import.meta.env.DEV
 
 export function App() {
   const activeScreen = useNavigationStore((s) => s.activeScreen)
@@ -35,6 +36,7 @@ export function App() {
 
   useEffect(() => {
     const services = getServices()
+    if (services.live) return connectWorkspace(services.live)
     void (async () => {
       await Promise.all([
         useOrdersStore.getState().loadInitial(),

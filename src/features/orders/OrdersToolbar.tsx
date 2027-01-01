@@ -144,7 +144,7 @@ export function OrdersToolbar({
           <SimpleTooltip
             content={
               lastSyncAt
-                ? `Đồng bộ gần nhất: ${formatRelative(lastSyncAt, now)} (mô phỏng)`
+                ? `Đồng bộ gần nhất: ${formatRelative(lastSyncAt, now)}`
                 : 'Đọc lại dữ liệu từ Google Sheets'
             }
             side="bottom"

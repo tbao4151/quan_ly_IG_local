@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   Conversation,
+  Order,
   FolderTab,
   InboxEvent,
   Message,
@@ -19,6 +20,7 @@ export interface InboxState {
   loadingConversations: boolean
   loadingMessagesId: string | null
   sendingMessage: boolean
+  queued: boolean
   movingConversationId: string | null
   error: string | null
   loadConversations: () => Promise<void>
@@ -27,7 +29,7 @@ export interface InboxState {
   sendMessage: (conversationId: string, input: OutgoingMessageInput) => Promise<Message>
   markAsUnread: (conversationId: string) => Promise<Conversation>
   acceptRequest: (conversationId: string) => Promise<Conversation>
-  moveToGeneral: (conversationId: string) => Promise<Conversation>
+  moveToGeneral: (conversationId: string, order?: Order) => Promise<Conversation>
   moveToPrimary: (conversationId: string) => Promise<Conversation>
   setFolderTab: (tab: FolderTab) => void
   togglePriorityFilter: (filter: PriorityFilter) => void
@@ -51,6 +53,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   loadingConversations: false,
   loadingMessagesId: null,
   sendingMessage: false,
+  queued: false,
   movingConversationId: null,
   error: null,
 
@@ -63,7 +66,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       const nextSelected =
         currentSelected && sorted.some((c) => c.id === currentSelected)
           ? currentSelected
-          : sorted[0]?.id ?? null
+          : getServices().isMock
+            ? (sorted[0]?.id ?? null)
+            : null
       set({
         conversations: sorted,
         selectedConversationId: nextSelected,
@@ -83,6 +88,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   selectConversation: async (id, options) => {
     set({ selectedConversationId: id })
     if (!id) return
+    if (getServices().live) {
+      await get().loadMessages(id)
+      return
+    }
     const markRead = options?.markRead ?? true
     const conv = get().conversations.find((c) => c.id === id)
     await Promise.all([
@@ -98,11 +107,15 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   loadMessages: async (conversationId) => {
-    set({ loadingMessagesId: conversationId })
+    set({ loadingMessagesId: conversationId, error: null })
     try {
       const msgs = await getServices().inbox.getMessages(conversationId)
       set((s) => ({
-        messagesByConversation: { ...s.messagesByConversation, [conversationId]: msgs },
+        messagesByConversation: getServices().live
+          ? s.selectedConversationId === conversationId
+            ? { [conversationId]: msgs }
+            : s.messagesByConversation
+          : { ...s.messagesByConversation, [conversationId]: msgs },
         loadingMessagesId: s.loadingMessagesId === conversationId ? null : s.loadingMessagesId,
       }))
     } catch (err) {
@@ -114,9 +127,15 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   sendMessage: async (conversationId, input) => {
-    set({ sendingMessage: true })
+    if (get().sendingMessage || get().selectedConversationId !== conversationId)
+      throw new Error('Hãy kiểm tra lại người nhận.')
+    set({ sendingMessage: true, queued: !!getServices().live })
     try {
       const message = await getServices().inbox.sendMessage(conversationId, input)
+      if (getServices().live) {
+        set({ sendingMessage: false, queued: false })
+        return message
+      }
       const conversations = await getServices().inbox.listConversations()
       set((s) => ({
         sendingMessage: false,
@@ -128,7 +147,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       }))
       return message
     } catch (err) {
-      set({ sendingMessage: false })
+      set({ sendingMessage: false, queued: false })
       throw err
     }
   },
@@ -155,10 +174,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     }
   },
 
-  moveToGeneral: async (conversationId) => {
+  moveToGeneral: async (conversationId, order) => {
     set({ movingConversationId: conversationId })
     try {
-      const updated = await getServices().inbox.moveToGeneral(conversationId)
+      const updated = await getServices().inbox.moveToGeneral(conversationId, order)
       set((s) => ({
         conversations: replaceConversation(s.conversations, updated),
         movingConversationId: null,
@@ -186,8 +205,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   setFolderTab: (folderTab) => set({ folderTab }),
-  togglePriorityFilter: (filter) =>
-    set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
+  togglePriorityFilter: (filter) => set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
   clearPriorityFilter: () => set({ priorityFilter: null }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 

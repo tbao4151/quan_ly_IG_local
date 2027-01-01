@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { create } from 'zustand'
 import type {
   AppSettings,
@@ -49,12 +50,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   return {
     settings: initialSettings,
     manualLinks: initialLinks,
-    sheetsConnection: {
-      status: initialSettings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
-      message: initialSettings.sheets.sheetUrl.trim()
-        ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
-        : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
-    },
+    sheetsConnection: getServices().live
+      ? { status: 'idle' }
+      : {
+          status: initialSettings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
+          message: initialSettings.sheets.sheetUrl.trim()
+            ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
+            : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
+        },
     voices: [],
     speechSupported: getServices().speech.isSupported(),
     saving: false,
@@ -68,12 +71,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         settings,
         manualLinks,
         speechSupported: getServices().speech.isSupported(),
-        sheetsConnection: {
-          status: settings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
-          message: settings.sheets.sheetUrl.trim()
-            ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
-            : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
-        },
+        sheetsConnection: getServices().live
+          ? get().sheetsConnection
+          : {
+              status: settings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
+              message: settings.sheets.sheetUrl.trim()
+                ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
+                : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
+            },
       })
     },
 
@@ -86,7 +91,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
           settings: saved,
           saving: false,
           sheetsConnection:
-            state.sheetsConnection.status === 'checking'
+            getServices().live || state.sheetsConnection.status === 'checking'
               ? state.sheetsConnection
               : {
                   status: saved.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
@@ -112,7 +117,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const next = { ...get().manualLinks }
       if (orderId) next[conversationId] = orderId
       else delete next[conversationId]
-      getServices().settings.saveManualLinks(next)
+      const saved = getServices().settings.saveManualLinks(next)
+      if (saved) {
+        void saved
+          .then(() => set({ manualLinks: next }))
+          .catch(() => toast.error('Không lưu được liên kết. Hãy kiểm tra lại đơn.'))
+        return
+      }
       set({ manualLinks: next })
     },
 
@@ -150,7 +161,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       set({ lastSpokenText: text })
       const speech = getServices().speech
       if (speech.isSupported()) {
-        speech.cancel()
+        if (options?.force) speech.cancel()
         void speech.speak(text, {
           voiceURI: activeSettings.speech.voiceURI,
           volume: activeSettings.speech.volume,

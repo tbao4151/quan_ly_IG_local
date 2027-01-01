@@ -36,6 +36,7 @@ export interface ReminderSettings {
 
 export interface AppSettings {
   version: 1
+  instagramAccount?: string
   sheets: SheetsSettings
   speech: SpeechSettings
   notificationTypes: Record<NotificationType, NotificationTypeSettings>
@@ -55,6 +56,7 @@ export type AgentConnectionStatus =
 export interface AgentSourceState {
   source: InboxFolder
   status: AgentConnectionStatus
+  errorCode?: string
   message?: string
   updatedAt: string
 }

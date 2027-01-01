@@ -42,7 +42,7 @@ export interface InboxService {
   /** Accept a message request: Requests -> Primary. */
   acceptRequest(conversationId: string): Promise<Conversation>
   /** Move thread Primary -> General. */
-  moveToGeneral(conversationId: string): Promise<Conversation>
+  moveToGeneral(conversationId: string, order?: Order): Promise<Conversation>
   /** Move thread General -> Primary. */
   moveToPrimary(conversationId: string): Promise<Conversation>
   /** Real-time events detected by the Browser Agent (new messages, folder changes...). */
@@ -68,8 +68,8 @@ export interface OrderService {
   /** Re-reads Google Sheets. */
   sync(): Promise<{ orders: Order[]; syncedAt: string }>
   getStatusOptions(): Promise<OrderStatus[]>
-  updateStatus(orderId: string, status: OrderStatus): Promise<Order>
-  setPacked(orderId: string, packed: boolean): Promise<Order>
+  updateStatus(orderId: string, status: OrderStatus, order?: Order): Promise<Order>
+  setPacked(orderId: string, packed: boolean, order?: Order): Promise<Order>
 }
 
 /** State of the Chrome Browser Agent and its 3 Instagram tabs. */
@@ -108,10 +108,11 @@ export interface SettingsService {
   save(settings: AppSettings): Promise<AppSettings>
   /** Local-only UI metadata: manual conversation -> order links chosen by the user. */
   loadManualLinks(): Record<string, string>
-  saveManualLinks(links: Record<string, string>): void
+  saveManualLinks(links: Record<string, string>): void | Promise<void>
 }
 
 export interface AppServices {
+  live?: import('../live').Live
   inbox: InboxService
   orders: OrderService
   sheets: GoogleSheetsService

@@ -64,7 +64,7 @@ export function OrderInfoPanel({
   const handleSync = async () => {
     try {
       await onSyncSheets()
-      toast.success('Đã kiểm tra lại dữ liệu đơn hàng từ Google Sheets (mô phỏng).')
+      toast.success('Đã kiểm tra lại dữ liệu đơn hàng từ Google Sheets.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Đồng bộ Google Sheets thất bại.')
     }
@@ -136,8 +136,10 @@ export function OrderInfoPanel({
               </div>
               <p className="mt-1 leading-relaxed">
                 Có <strong>{view.match.candidates.length}</strong> đơn trên Google Sheets trùng tên
-                khách <strong>&ldquo;{view.conversation.displayName}&rdquo;</strong> (cột H). Chọn
-                đúng đơn tương ứng với hội thoại này:
+                khách <strong>&ldquo;{view.conversation.displayName}&rdquo;</strong> (cột H).{' '}
+                {view.conversation.readOnly
+                  ? 'Cần mã hội thoại để lưu liên kết đơn.'
+                  : 'Chọn đúng đơn tương ứng với hội thoại này:'}
               </p>
             </div>
 
@@ -158,13 +160,14 @@ export function OrderInfoPanel({
                   <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-slate-500 dark:text-slate-400">
                     <span>Cọc: {formatVnd(cand.deposit)}</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">
-                      Còn lại: {formatVnd(cand.remaining)}
+                      Còn lại: {cand.remainingText ?? formatVnd(cand.remaining)}
                     </span>
                   </div>
                   <Button
                     variant="primary"
                     size="sm"
                     className="mt-2 w-full"
+                    disabled={view.conversation.readOnly}
                     onClick={() => {
                       onSelectManualOrder(cand.id)
                       toast.success('Đã liên kết đơn hàng đã chọn với hội thoại.')
@@ -307,7 +310,7 @@ function MatchedOrderDetails({
       )}
 
       {/* Prominent Deposit Confirmation CTA when in Chính + deposit > 0 */}
-      {view.canConfirmDeposit && (
+      {view.canConfirmDeposit && !view.conversation.readOnly && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50/85 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/50">
           <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
             Đơn hợp lệ đã có cọc <strong>{formatVnd(order.deposit)}</strong> trên Sheets.
@@ -353,7 +356,7 @@ function MatchedOrderDetails({
             data-testid="order-panel-remaining"
             className="mt-0.5 text-[15px] font-bold tracking-tight tabular-nums text-amber-950 dark:text-amber-200"
           >
-            {formatVnd(order.remaining)}
+            {order.remainingText ?? formatVnd(order.remaining)}
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-400">
             Cọc: <span className="font-medium tabular-nums">{formatVnd(order.deposit)}</span>
@@ -444,7 +447,7 @@ function MatchedOrderDetails({
         <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 font-semibold dark:border-slate-800">
           <span className="text-slate-700 dark:text-slate-200">Số tiền còn lại:</span>
           <span className="tabular-nums text-slate-950 dark:text-white">
-            {formatVnd(order.remaining)}
+            {order.remainingText ?? formatVnd(order.remaining)}
           </span>
         </div>
       </div>

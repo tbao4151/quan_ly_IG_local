@@ -2,14 +2,14 @@
   "name": "flower-crm",
   "private": true,
   "version": "0.1.0",
-  "description": "Flower CRM - local desktop workspace for Instagram flower shop operations (frontend, mock services).",
+  "description": "Flower CRM - local Windows workspace",
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24.15.0"
   },
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "build": "npm run typecheck && vite build && vite build --ssr server/main.ts --outDir dist-ssr",
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -31,11 +31,15 @@
     "@radix-ui/react-tooltip": "^1.5.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fastify": "5.12.10",
+    "google-auth-library": "11.4.1",
     "lucide-react": "^1.98.0",
+    "playwright": "1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
+    "zod": "4.6.7",
     "zustand": "^5.1.1"
   },
   "devDependencies": {

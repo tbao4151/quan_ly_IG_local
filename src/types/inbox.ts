@@ -32,8 +32,12 @@ export interface Conversation {
   /** Instagram native read state for the shop account. */
   unread: boolean
   lastMessageAt: string
+  /** Instagram may display only a relative time, with no absolute timestamp. */
+  lastMessageTimeLabel?: string
+  /** A visible preview without a verifiable Instagram thread ID. */
+  readOnly?: boolean
   lastMessagePreview: string
-  lastMessageDirection: MessageDirection
+  lastMessageDirection: MessageDirection | 'unknown'
   /** Last time a customer (incoming) message arrived. */
   lastIncomingAt?: string
   /** Last time the shop replied. */
@@ -46,7 +50,7 @@ export interface Conversation {
 
 export type MessageDirection = 'incoming' | 'outgoing'
 export type MessageKind = 'text' | 'image'
-export type MessageDeliveryStatus = 'sending' | 'sent' | 'failed'
+export type MessageDeliveryStatus = 'sending' | 'sent' | 'failed' | 'unknown' | 'queued'
 
 export interface Message {
   id: string

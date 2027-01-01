@@ -1,0 +1,46 @@
+# Nhật ký triển khai Flower CRM
+
+Ngày 01/01/2027 trên Windows, Node 24.15.0, npm 11.12.1. Nhánh feature/backend-integration dựa trên dabf490 của PR #1 còn mở. Không merge.
+
+| Giai đoạn | Bằng chứng | Còn lại |
+|---|---|---|
+| 0 | Fetch, đối chiếu GitHub. Bản gốc qua typecheck, lint, build, 12 Vitest, 6 E2E, run.bat --check. npm audit không báo lỗi. README có thay đổi BOM sẵn. | URL riêng có trong lịch sử, kiểm tra quyền chia sẻ |
+| 1 | 3c55e28 đã push. Fastify, Zod, SSE qua POST có header phiên, SQLite tích hợp Node 24, TTL và nhật ký lệnh. 15 Vitest và 6 E2E qua. | Không bảo vệ khỏi mã độc cùng tài khoản Windows |
+| 2 | f149433 đã push. Service account dùng DPAPI, scope Sheets. Đọc GridData gồm formattedValue, effectiveValue và validation một lần. RAW một ô B hoặc D. 27 Vitest và 6 E2E qua. | Cập nhật sau khi cấp quyền ở cuối trang. Chưa ghi thật. Không có compare-and-swap nguyên tử |
+| 3–5 | ae608aa đã push. Một profile Chrome riêng, nhận diện DOM, watch, hàng đợi và xác minh. 36 Vitest gồm 9 ca Chrome fixture, 6 E2E qua. Chrome sạch vào Direct thực sự chuyển sang đăng nhập. | Cần người dùng đăng nhập và xác nhận DOM tài khoản. Không gửi, chuyển hộp thư hay mở hội thoại thật để thử |
+| 6–7 | 2c3eccb đã push. 40 Vitest và 6 E2E qua, có test phiên HTTP, SSE, SQLite, lời nhắc, TTS. | Đã bổ sung E2E production và khôi phục kết nối |
+| 8 | run.bat --check, mở và mở lại với cùng PID, nhận login_required thật, --stop đóng hai profile riêng, port chỉ 127.0.0.1. 10,77 giây gồm build, 2,64 giây khi đã build. | Đã qua E2E production |
+| 9–10 | 30 phút 8 giây fixture, 360 khóa lệnh, 1 thông báo. 44 Vitest, 8 E2E, npm audit, build và tài liệu. [PR nháp #2](https://github.com/tbao4151/quan_ly_IG_local/pull/2) dựa trên feature/frontend-ui. | Chờ xác minh tài khoản và quyền thao tác thật. Không merge |
+
+5290784 đã push launcher. --dev trả HTTP 200 tại 5276 và thoát bằng q. Hai E2E mới kiểm tra bản production qua HTTP và 3 tab fixture localhost. Quan sát Microsoft An là giọng local của Chrome Windows.
+
+GitHub Actions của 2c3eccb phát hiện test giao hoa sai khi máy chạy UTC. Dùng ngày tại Asia/Ho_Chi_Minh và thời điểm nhận UTC+07, thêm lượt kiểm tra dưới UTC. Giữ nguyên assertion ban đầu. Bản sửa 6245b6d qua 10 bài liên quan khi chạy TZ=UTC và qua GitHub Actions 53124692871.
+
+7c6f282 đã push sau 40 Vitest và 8 E2E. Thử DPAPI với chuỗi giả ngoài thư mục dự án trả lại đúng giá trị. Chrome thu nhỏ báo sự kiện end cho giọng ngoại tuyến Microsoft An. Không kiểm tra được chất lượng âm thanh qua loa.
+
+Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do người dùng cấp trong lúc QA. Đọc Google Sheets thật phát hiện tiêu đề rút gọn tại H, J, K, T, V, W. Bổ sung đối chiếu đúng vị trí và test từ chối đổi H thành cột thông tin người nhận. Xác nhận metadata B BOOLEAN, D ONE_OF_LIST và có vùng gộp A. Không sửa cấu trúc, không ghi thử trên file thật.
+
+8a15ed6 đã push. API đọc thật và UI production đã kết nối. Đối chiếu đủ mã riêng biệt, ngày nhận, cột R và dropdown D. Có ô giờ K trống hoặc không chuẩn, không tạo lịch nhắc cho các ô đó. Không lưu số liệu cá nhân. Máy đã có file DPAPI. Chưa xác minh quyền ghi. Xem [báo cáo kiểm thử](TEST_REPORT.md) và [đo hiệu năng](PERFORMANCE_REPORT.md).
+
+## Bổ sung khởi động Chrome trên Windows
+
+- Đã đối chiếu đúng một hồ sơ Chrome hiện có và lưu lựa chọn vào `%LOCALAPPDATA%\FlowerCRM\config\chrome.json` trên máy. Launcher kiểm tra lại tài khoản mỗi lần khởi động. Không chép thông tin đăng nhập. Xem [cấu hình Chrome](CHROME_AGENT_SETUP.md).
+- Mở App Mode qua Chrome cá nhân đang chạy. Riêng cờ `--start-maximized` không đủ khi dùng lại tiến trình. Launcher đánh dấu cửa sổ CRM mới và phóng to đúng cửa sổ đó. Khi dừng chỉ gửi yêu cầu đóng đến cửa sổ đã đánh dấu và còn đúng tiêu đề, chương trình Chrome.
+- Đã thử trực tiếp `run.bat --check`, mở, thu nhỏ, chạy lại, `--stop` và khởi động lại. Windows xác nhận định danh ứng dụng khớp hồ sơ, không xuất hiện màn hình chọn, cửa sổ đã phóng to, có Thu nhỏ, Khôi phục và Đóng. Lần chạy lại giữ nguyên cửa sổ. Sau khi dừng, tiến trình Chrome cá nhân, cửa sổ ban đầu và số tab vẫn giữ nguyên.
+- Agent dùng tiến trình khác với `browser-profile\Default`. Trước và sau khi khởi động lại, trang Instagram có các nhãn Messages và Message requests. CRM chưa có username của shop nên ba nguồn báo lỗi đối chiếu. Cần chủ shop xác nhận username trong Cài đặt và kết nối lại. Chưa thử gửi tin, thay đổi hội thoại hoặc ghi dữ liệu thật.
+- Typecheck, lint, 51 Vitest (7 ca cấu hình mới), build và 8 Playwright E2E qua trên Windows. Kiểm tra npm audit cho dependency production ghi nhận 0 lỗ hổng.
+
+## Sửa kết nối Instagram sau khi đăng nhập
+
+- Đã xác nhận username được lưu đúng và truyền từ CRM tới backend. DOM thật có nhãn Profile ẩn, tiêu đề tài khoản trong vùng điều hướng, Requests có tiêu đề riêng và danh sách dùng nút thay cho liên kết trong fixture cũ. Chờ danh sách ổn định, đối chiếu tài khoản và thẻ đã chọn, phân biệt lỗi bằng mã IG_*. Xem [bảng chẩn đoán](CHROME_AGENT_SETUP.md).
+- Đã thay cờ mặc định của Playwright bằng danh sách tường minh, bật sandbox và giữ profile cũ. Xác minh sau khởi động lại trên Windows, Agent có 3/3 nguồn connected, không có cờ tắt sandbox. Chrome cá nhân vẫn chạy. Không có thay đổi trong tích hợp Sheets.
+- Kiểm tra trực tiếp 5 dòng Chính, 5 Chung, 1 Chờ chưa đọc. CRM khớp 11/11 dòng về tên, preview, thời gian tương đối và trạng thái đọc. Đối chiếu 126 đơn cho 3 khớp, 1 mơ hồ và 7 không khớp. Không ghi dữ liệu thật. Typecheck, lint, build, 61 Vitest, 8 E2E qua. npm audit không có cảnh báo. Xem [báo cáo](TEST_REPORT.md).
+- Dòng thiếu mã hội thoại chỉ có thể xem trước và đối chiếu tên. Không tạo mã Instagram giả hoặc dùng tên để gửi tin. Chưa thử thao tác trong hội thoại thật. Chỉ xem xét mở một hội thoại thử sau khi chủ shop đồng ý vì thao tác đó có thể đánh dấu đã xem.
+
+## Tiếp tục sau khi cấp quyền
+
+1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
+2. Chỉ xác nhận trạng thái từng nguồn sau đăng nhập. Nếu thiếu selector, tạo DOM fixture đã loại dữ liệu riêng rồi bổ sung nhận diện có kiểm tra.
+3. Chờ ủy quyền riêng trước khi thử bất kỳ hành động làm đổi trạng thái hội thoại, gửi tin hoặc ghi Sheets. Ưu tiên tài khoản và bảng thử. Không đánh dấu sẵn sàng vận hành trước các bước này.
+
+Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Đối với máy mới, cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.

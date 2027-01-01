@@ -58,3 +58,15 @@ tmp/
 .DS_Store
 Thumbs.db
 desktop.ini
+browser-profile/
+ui-profile/
+chrome.json
+instance.json
+google.dpapi
+*.sqlite*
+*.db*
+*.dpapi
+*.pem
+*.key
+client_secret*.json
+FlowerCRM/
