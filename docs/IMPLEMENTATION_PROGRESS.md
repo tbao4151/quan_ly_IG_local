@@ -12,4 +12,6 @@ Ngày 01/01/2027 trên Windows, Node 24.15.0, npm 11.12.1. Nhánh feature/backen
 | 8 | run.bat --check, mở và mở lại với cùng PID, nhận login_required thật, --stop đóng hai profile riêng, port chỉ 127.0.0.1. 10,77 giây gồm build, 2,64 giây khi đã build. | Xác minh UI production trong E2E |
 | 9–10 | Chạy thử độ ổn định bằng server/soak.ts, xem .tmp/metrics.log trên máy. | QA, tài liệu, PR |
 
+GitHub Actions của 2c3eccb phát hiện test giao hoa sai khi máy chạy UTC. Dùng ngày tại Asia/Ho_Chi_Minh và thời điểm nhận UTC+07, thêm lượt kiểm tra dưới UTC. Giữ nguyên assertion ban đầu.
+
 Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Cần cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.

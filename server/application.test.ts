@@ -65,7 +65,7 @@ it('migrates, saves settings, streams events and shuts down without launching th
 it('persists deduplication across restart, ignores cancelled and expired jobs, and never stores message text', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'flower-reminders-')), 'test.sqlite')
   let db = new Storage(path)
-  const now = new Date(2027, 0, 1, 12, 0)
+  const now = new Date('2027-01-01T12:00:00+07:00')
   const settings = createDefaultSettings()
   const incoming: Conversation = {
     id: '1',
@@ -99,12 +99,12 @@ it('persists deduplication across restart, ignores cancelled and expired jobs, a
   again.incoming(incoming, 'key', [order], {})
   again.tick(now, [order], [incoming], {})
   again.tick(
-    new Date(2027, 0, 1, 12, 10),
+    new Date('2027-01-01T12:10:00+07:00'),
     [{ ...order, status: 'Đã hủy' }],
     [{ ...incoming, lastMessageDirection: 'outgoing' }],
     {},
   )
-  again.tick(new Date(2027, 0, 1, 13), [order], [], {})
+  again.tick(new Date('2027-01-01T13:00:00+07:00'), [order], [], {})
   expect(db.history()).toHaveLength(0)
   expect(notify).toHaveBeenCalledTimes(3)
   db.close()

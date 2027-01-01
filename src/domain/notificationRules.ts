@@ -1,7 +1,7 @@
 import type { AppNotification, NotificationType, Order, BusinessGroup } from '@/types'
 import type { ConversationView } from './classification'
 import { isActiveOrder } from './orderRules'
-import { combineDateTime, toISODate } from '@/utils/date'
+import { combineDateTime } from '@/utils/date'
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   ordered_message: 'Tin nhắn từ khách đã đặt hàng',
@@ -84,13 +84,13 @@ export function computeDueDeliveryReminders(
   milestones: number[],
   firedKeys: Set<string>,
 ): DueDeliveryReminder[] {
-  const today = toISODate(now)
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now)
   const sorted = [...new Set(milestones.filter((m) => m > 0))].sort((a, b) => a - b)
   const result: DueDeliveryReminder[] = []
   for (const order of orders) {
     if (order.receiveDate !== today || !isActiveOrder(order)) continue
-    const at = combineDateTime(order.receiveDate, order.receiveTime)
-    if (!at) continue
+    if (!combineDateTime(order.receiveDate, order.receiveTime)) continue
+    const at = new Date(`${order.receiveDate}T${order.receiveTime}:00+07:00`)
     const minutesUntil = Math.ceil((at.getTime() - now.getTime()) / 60_000)
     if (minutesUntil <= 0) continue
     const milestone = sorted.find((m) => minutesUntil <= m)
