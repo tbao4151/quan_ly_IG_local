@@ -98,6 +98,9 @@ function parse(raw: unknown, config: SheetsSettings) {
       !b.values?.length &&
       allowed(1) &&
       (cells[1]?.effectiveValue?.boolValue !== undefined || !cells[1]?.formattedValue)
+    o.priceText = cells[12]?.formattedValue
+    o.shippingFeeText = cells[15]?.formattedValue
+    o.depositText = cells[16]?.formattedValue
     o.remainingText = cells[17]?.formattedValue
     if (!cells[9]?.formattedValue && cells[9]?.effectiveValue?.numberValue === undefined) o.receiveDate = ''
     if (o.code && o.code.length <= 140 && !cells[5]?.effectiveValue?.errorValue) {

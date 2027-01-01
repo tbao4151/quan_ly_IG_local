@@ -23,6 +23,9 @@ export interface Order {
   version?: string
   allowedStatuses?: string[]
   canPack?: boolean
+  priceText?: string
+  depositText?: string
+  shippingFeeText?: string
   remainingText?: string
   /** Internal identifier. Uses Mã đơn (column F) when present, otherwise `row-<n>`. Never shown in the table. */
   id: string

@@ -1,3 +1,4 @@
+import { parseMoney } from '@/utils/format'
 import type { Order, OrderFilter, RecipientInfo, StatusTone } from '@/types'
 
 const fold = (s: string) => s.normalize('NFC').trim().toLocaleLowerCase('vi-VN').replace(/\s+/g, ' ')
@@ -70,7 +71,7 @@ export function ordersForDate(orders: Order[], isoDate: string): Order[] {
 
 /** Sum of the "Còn lại" values as given by the sheet (the frontend never recomputes per-order remaining). */
 export function sumRemaining(orders: Order[]): number {
-  return orders.reduce((acc, o) => (isCancelledOrder(o) ? acc : acc + (o.remaining ?? 0)), 0)
+  return orders.reduce((acc, o) => (isCancelledOrder(o) ? acc : acc + (parseMoney(o.remainingText) ?? o.remaining ?? 0)), 0)
 }
 
 export function countByFilter(orders: Order[]): Record<OrderFilter, number> {
@@ -93,7 +94,16 @@ export function parseRecipientInfo(info: string): RecipientInfo {
   let name = ''
   let phone = ''
   const rest: string[] = []
-  for (const line of lines) {
+  for (const raw of lines) {
+    const address = /^(?:địa chỉ(?: giao hàng)?|đc|address)\s*[:：-]\s*/iu
+    if (address.test(raw)) {
+      const value = raw.replace(address, '')
+      if (value) rest.push(value)
+      continue
+    }
+    const line = raw.replace(/^(?:tên(?: người nhận)?|người nhận|name)\s*[:：-]\s*/iu, '')
+      .replace(/(?:^|\s)(?:s[đd]t|điện thoại|số điện thoại|phone|tel)\s*[:：-]?\s*/iu, ' ').trim()
+    if (!line) continue
     const m = line.match(PHONE_RE)
     if (!phone && m) {
       phone = m[0].trim()

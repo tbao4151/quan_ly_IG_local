@@ -45,6 +45,10 @@ Bắt đầu từ 2b6dbf4. Trước thay đổi, 61 Vitest, 8 E2E, build, typech
 
 Bản thử f0fc621 đã push. Đã tích hợp ghép cửa sổ độc lập với WinEventHook, pipe stdin và kích thước vật lý. Kiểm tra trên Windows 11 tại 125%, vùng giữa 1030 × 937 px. Hit-test trúng PID Agent, focus vẫn ở CRM. Chuyển sang Cài đặt, Đơn hàng, Thông báo và thu nhỏ đều ẩn Agent. Quay lại Hộp thư và khôi phục đều hiển thị lại. Cả ba nguồn kết nối, Requests có trạng thái trống xác thực. Dùng `run.bat --stop` rồi `run.bat --separate` nếu ghép cửa sổ gặp lỗi. Tiếp theo là điều hướng theo thao tác người dùng, quan sát danh sách ảo và đo hiệu năng.
 
+### Kiểm tra định dạng dữ liệu
+
+05f1e0b đã push, 64 Vitest và 8 E2E qua. Khi chỉ đọc các ô thật, formattedValue thể hiện đơn vị khác số gốc ở 125 giá, 42 phí giao và 126 cọc dương. Dùng chuỗi của từng ô M/P/Q/R để hiển thị, không nhân số cố định, không thay đổi công thức, số gốc hoặc đường ghi. Tách nhãn Tên và SĐT trong cột L vì 106 kết quả cũ lẫn nhãn điện thoại vào địa chỉ. Đối chiếu khách vẫn chỉ theo H.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

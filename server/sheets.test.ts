@@ -53,6 +53,17 @@ function fixture() {
   const service = new Sheets({ read, write }, config, vi.fn())
   return { service, rows, sheet, read, write, b, d, row }
 }
+it('keeps formatted currency independent of raw numeric values and the R formula', async () => {
+  const { service, row } = fixture()
+  Object.assign(row.values[12], { formattedValue: '380.000', effectiveValue: { numberValue: 380 } })
+  Object.assign(row.values[15], { formattedValue: '25.000', effectiveValue: { numberValue: 25000 } })
+  Object.assign(row.values[16], { formattedValue: '200.000', effectiveValue: { numberValue: 200 } })
+  await service.sync()
+  expect(service.orders[0]).toMatchObject({
+    price: 380, priceText: '380.000', shippingFee: 25000, shippingFeeText: '25.000',
+    deposit: 200, depositText: '200.000', remainingText: '200.000 ₫',
+  })
+})
 it('accepts the short header template only at the verified column positions', async () => {
   const { service, rows } = fixture()
   for (const [column, label] of Object.entries({
@@ -91,7 +102,7 @@ it('rechecks a unique active order and its deposit without editing the sheet', a
   rows.push(second)
   await expect(service.confirm(c, { id: 'code:A', version })).rejects.toThrow()
   rows.pop()
-  row.values[16] = formatted('0')
+  Object.assign(row.values[16], formatted('0'))
   await expect(service.confirm(c, { id: 'code:A', version })).rejects.toThrow()
   expect(write).not.toHaveBeenCalled()
 })

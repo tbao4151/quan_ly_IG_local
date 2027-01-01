@@ -285,17 +285,17 @@ export function OrdersTable({
 
                 {/* 8. Giá */}
                 <td className="px-2 py-2.5 text-right font-medium tabular-nums text-slate-800 dark:text-slate-200">
-                  {formatMoney(order.price)}
+                  {order.priceText ?? formatMoney(order.price)}
                 </td>
 
                 {/* 9. Tiền ship */}
                 <td className="px-2 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-400">
-                  {formatMoney(order.shippingFee)}
+                  {order.shippingFeeText ?? formatMoney(order.shippingFee)}
                 </td>
 
                 {/* 10. Cọc */}
                 <td className="px-2 py-2.5 text-right font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-                  {formatMoney(order.deposit)}
+                  {order.depositText ?? formatMoney(order.deposit)}
                 </td>
 
                 {/* 11. Còn lại (exact value from Google Sheets, never recomputed) */}

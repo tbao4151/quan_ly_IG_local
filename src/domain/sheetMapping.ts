@@ -41,7 +41,7 @@ export const COLUMN_MAP = {
   accessoryCost: 'V',
   flowerCost: 'W',
 } as const satisfies Record<
-  Exclude<keyof Order, 'id' | 'rowNumber' | 'version' | 'allowedStatuses' | 'canPack' | 'remainingText'>,
+  Exclude<keyof Order, 'id' | 'rowNumber' | 'version' | 'allowedStatuses' | 'canPack' | 'remainingText' | 'priceText' | 'depositText' | 'shippingFeeText'>,
   SheetColumn
 >
 

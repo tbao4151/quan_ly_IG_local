@@ -158,7 +158,7 @@ export function OrderInfoPanel({
                   </div>
                   <p className="mt-1 text-slate-700 dark:text-slate-200">{cand.description}</p>
                   <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-slate-500 dark:text-slate-400">
-                    <span>Cọc: {formatVnd(cand.deposit)}</span>
+                    <span>Cọc: {cand.depositText ?? formatVnd(cand.deposit)}</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">
                       Còn lại: {cand.remainingText ?? formatVnd(cand.remaining)}
                     </span>
@@ -313,7 +313,7 @@ function MatchedOrderDetails({
       {view.canConfirmDeposit && !view.conversation.readOnly && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50/85 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/50">
           <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
-            Đơn hợp lệ đã có cọc <strong>{formatVnd(order.deposit)}</strong> trên Sheets.
+            Đơn hợp lệ đã có cọc <strong>{order.depositText ?? formatVnd(order.deposit)}</strong> trên Sheets.
           </div>
           <Button
             variant="emerald"
@@ -359,7 +359,7 @@ function MatchedOrderDetails({
             {order.remainingText ?? formatVnd(order.remaining)}
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-400">
-            Cọc: <span className="font-medium tabular-nums">{formatVnd(order.deposit)}</span>
+            Cọc: <span className="font-medium tabular-nums">{order.depositText ?? formatVnd(order.deposit)}</span>
           </div>
         </div>
       </div>
@@ -429,19 +429,19 @@ function MatchedOrderDetails({
         <div className="flex items-center justify-between">
           <span className="text-slate-500 dark:text-slate-400">Giá hoa:</span>
           <span className="font-medium tabular-nums text-slate-800 dark:text-slate-200">
-            {formatVnd(order.price)}
+            {order.priceText ?? formatVnd(order.price)}
           </span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-slate-500 dark:text-slate-400">Tiền ship:</span>
           <span className="font-medium tabular-nums text-slate-800 dark:text-slate-200">
-            {formatVnd(order.shippingFee)}
+            {order.shippingFeeText ?? formatVnd(order.shippingFee)}
           </span>
         </div>
         <div className="flex items-center justify-between">
           <span className="text-slate-500 dark:text-slate-400">Tiền cọc:</span>
           <span className="font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-            {formatVnd(order.deposit)}
+            {order.depositText ?? formatVnd(order.deposit)}
           </span>
         </div>
         <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 font-semibold dark:border-slate-800">

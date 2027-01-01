@@ -57,7 +57,7 @@ export function DepositConfirmDialog({
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Giá hoa / Tiền ship:</span>
             <span className="tabular-nums text-slate-700 dark:text-slate-200">
-              {formatVnd(order.price)} / {formatVnd(order.shippingFee)}
+              {order.priceText ?? formatVnd(order.price)} / {order.shippingFeeText ?? formatVnd(order.shippingFee)}
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between gap-2 text-[13px]">
@@ -65,7 +65,7 @@ export function DepositConfirmDialog({
               Số tiền đã cọc:
             </span>
             <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatVnd(order.deposit)}
+              {order.depositText ?? formatVnd(order.deposit)}
             </span>
           </div>
           <div className="mt-1 flex items-center justify-between gap-2">

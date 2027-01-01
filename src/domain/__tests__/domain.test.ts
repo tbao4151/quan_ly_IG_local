@@ -99,6 +99,14 @@ describe('sheetMapping and orderRules', () => {
     expect(cellAddress('Đơn hàng', 'status', 5)).toBe("'Đơn hàng'!D5")
   })
 
+  it('separates labeled fields and sums the displayed remaining values without scaling other cells', () => {
+    expect(parseRecipientInfo('Tên: Mai\nSĐT: 0901234567\nĐịa chỉ: 10 Phố Hoa')).toMatchObject({
+      name: 'Mai', phone: '0901234567', address: '10 Phố Hoa',
+    })
+    const [order] = mapSheetRows(createMockSheetRows(FIXED_NOW))
+    expect(sumRemaining([{ ...order, status: 'Mới', remaining: 180, remainingText: '180.000' }])).toBe(180000)
+  })
+
   it('parses recipient info lines without losing address lines', () => {
     const parsed = parseRecipientInfo(
       'Chị Hằng\n0955 890 107\nChung cư Sunrise City, Block B\n23 Nguyễn Hữu Thọ, Q.7',
