@@ -1,3 +1,4 @@
+import { useAgentStore } from '@/stores/agentStore'
 import { MessageSquare, Search, Timer, X } from 'lucide-react'
 import type { BusinessGroup, FolderTab } from '@/types'
 import {
@@ -57,6 +58,7 @@ export function ConversationListPanel({
   onResetFilters: () => void
   onRetry: () => void
 }) {
+  const counts = useAgentStore(s => s.counts)
   const requestsUnread = totalViews.filter(
     (v) => v.conversation.folder === 'requests' && v.conversation.unread,
   ).length
@@ -98,12 +100,13 @@ export function ConversationListPanel({
         >
           {FOLDER_TABS.map((tab) => {
             const active = folderTab === tab.id
+            const stats = tab.id !== 'all' && counts?.[tab.id]
             return (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
-                title={tab.title}
+                title={stats ? `${tab.title} · Đang thấy ${stats.visible} · Trong DOM ${stats.loaded} · Đã quan sát ${stats.observed} lượt dòng` : tab.title}
                 data-testid={`folder-tab-${tab.id}`}
                 aria-selected={active}
                 onClick={() => onFolderChange(tab.id)}

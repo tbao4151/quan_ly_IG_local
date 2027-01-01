@@ -19,6 +19,11 @@ export class Verification extends SafeError {
   }
 }
 export interface Visible {
+  draft?: boolean
+  clicked?: boolean
+  foreground?: boolean
+  selectedRow?: string
+  inViewport?: number
   account: string
   accountConflict?: boolean
   loading?: boolean
@@ -30,11 +35,12 @@ export interface Visible {
   blocked: boolean
   recognized: boolean
 }
-export async function inspect(page: Page, origin = instagram): Promise<Visible> {
+export interface NavigationIntent { row: Conversation; account: string }
+export async function inspect(page: Page, origin = instagram, intent?: NavigationIntent, native = false): Promise<Visible> {
   const url = new URL(page.url())
   ensure(url.origin === origin, 'Tab không còn ở Instagram.')
   if (/^\/(accounts|challenge|checkpoint|captcha|auth_platform)\//.test(url.pathname)) throw new Verification()
-  const data = await page.evaluate((expected): Visible => {
+  const data = await page.evaluate(({ expected, intent, native }): Visible => {
     const visible = (n: Element) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'
     const list = (root: ParentNode, s: string) => Array.from(root.querySelectorAll<HTMLElement>(s)).filter(visible)
     const label = (el: HTMLElement) => el.getAttribute('aria-label') || el.innerText.trim()
@@ -98,6 +104,7 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         ? new Date(stamp).toISOString()
         : ''
     }
+    const elements = new Map<string, HTMLElement>()
     const rows: Conversation[] = []
     const anchors = list(document, 'a[href*="/direct/t/"]').slice(0, 100)
     for (const a of anchors) {
@@ -110,6 +117,7 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
       const name = lines[0]
       if (!id || !folder || link.origin !== expected || !name || name.length > 180 || link.search || link.hash)
         continue
+      elements.set(id, a)
       const preview = (lines[1] || '').slice(0, 280)
       const unread =
         !!list(a, '[aria-label="Unread"],[aria-label="Chưa đọc"]').length ||
@@ -154,6 +162,7 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         key = { name, id: 'view:' + crypto.randomUUID() }
         view.flowerRows.set(row, key)
       }
+      elements.set(key.id, row)
       rows.push({
         id: key.id,
         displayName: name,
@@ -172,7 +181,7 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
       const nodes = list(
         document,
         'main [role=log] [role=row],main [role=grid] [role=row],[role=main] [role=listitem]',
-      ).slice(-60)
+      ).slice(native ? -1 : -60)
       for (const node of nodes) {
         const sender = node.getAttribute('aria-label') || ''
         const outgoing = /^(You sent|Sent by you|Bạn đã gửi|Bạn gửi)(:|,|$)/i.test(sender)
@@ -210,25 +219,47 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         n.innerText.trim(),
       ),
     )
-    return {
-      account,
-      accountConflict: handles.size > 1,
-      loading: document.readyState === 'loading' || !!list(inbox ?? document, '[role=progressbar],[aria-busy=true]').length,
-      folder,
-      rows,
-      thread,
-      title,
-      messages,
-      blocked,
-      recognized:
-        !!folder &&
-        !!account &&
-        location.pathname.startsWith('/direct/') &&
-        (rows.length > 0 || empty) &&
-        rows.length === anchors.length + buttons.length &&
-        new Set(rows.map((r) => r.id)).size === rows.length,
+    const draft = !!list(document, 'textarea, [contenteditable=true], input[type=file]').find(el =>
+      el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? !!el.value : !!el.innerText.trim(),
+    )
+    const loading = document.readyState === 'loading' || !!list(inbox ?? document, '[role=progressbar],[aria-busy=true]').length
+    const recognized = !!folder && !!account && location.pathname.startsWith('/direct/') &&
+      (rows.length > 0 || empty) && rows.length === anchors.length + buttons.length &&
+      new Set(rows.map(r => r.id)).size === rows.length
+    const selectedRows = [...elements].filter(([, el]) =>
+      el.matches('[aria-current=page],[aria-selected=true],[aria-pressed=true]') ||
+      !!el.querySelector('[aria-current=page],[aria-selected=true]'),
+    )
+    const selectedRow = selectedRows.length === 1 ? selectedRows[0][0] : undefined
+    const inViewport = [...elements.values()].filter(el => {
+      const rect = el.getBoundingClientRect()
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+      return el.contains(document.elementFromPoint(x, y))
+    }).length
+    // Recheck identity and activate the same DOM element within this browser task.
+    // Native navigation never clicks a message, composer, menu or folder action.
+    let clicked = false
+    if (intent && !draft && !loading && recognized && account === intent.account &&
+        folder === intent.row.folder && !document.hidden && !list(document, '[role=dialog],[role=menu]').length) {
+      const target = intent.row
+      const matches = rows.filter(r => r.displayName === target.displayName)
+      const row = rows.find(r => r.id === target.id)
+      const el = elements.get(target.id)
+      if (row && el?.isConnected && row.displayName === target.displayName &&
+          (!target.readOnly || (matches.length === 1 && row.lastMessagePreview && row.lastMessageTimeLabel)) &&
+          row.lastMessagePreview === target.lastMessagePreview && row.lastMessageAt === target.lastMessageAt &&
+          row.lastMessageTimeLabel === target.lastMessageTimeLabel && row.unread === target.unread &&
+          !el.matches('[aria-disabled=true],[disabled]')) {
+        el.click()
+        clicked = true
+      }
     }
-  }, origin)
+    return {
+      account, folder, rows, thread, title, messages, blocked, recognized, loading,
+      accountConflict: handles.size > 1, foreground: !document.hidden,
+      clicked, draft, selectedRow, inViewport,
+    }
+  }, { expected: origin, intent, native })
   if (data.blocked) throw new Verification()
   return data
 }

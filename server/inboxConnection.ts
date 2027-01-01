@@ -3,6 +3,7 @@ import type { InboxFolder } from '@/types'
 import type { Visible } from './instagram'
 
 const messages = {
+  IG_DRAFT: 'Hoàn tất bản nháp trong Instagram trước khi kết nối lại.',
   IG_ACCOUNT_MISSING: 'Nhập và lưu tên tài khoản Instagram của shop trong Cài đặt.',
   IG_ACCOUNT_SELECTOR: 'Không tìm thấy tên tài khoản trong tiêu đề hoặc liên kết hồ sơ.',
   IG_ACCOUNT_CONFLICT: 'Tiêu đề hộp thư và liên kết hồ sơ cho biết hai tài khoản khác nhau.',

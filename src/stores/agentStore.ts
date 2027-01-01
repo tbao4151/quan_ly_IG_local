@@ -26,6 +26,7 @@ const DEFAULT_SOURCES: Record<InboxFolder, AgentSourceState> = {
 
 export interface AgentState {
   native: boolean
+  counts?: import('@/services/live').Snapshot['agent']['counts']
   sources: Record<InboxFolder, AgentSourceState>
   loading: boolean
   reconnecting: Record<InboxFolder, boolean>

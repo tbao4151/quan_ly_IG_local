@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { create } from 'zustand'
 import type {
   Conversation,
@@ -86,6 +87,21 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   selectConversation: async (id, options) => {
+    const live = getServices().live
+    const current = get().conversations.find(c => c.id === id)
+    if (current?.previewVersion && live) {
+      if (get().loadingMessagesId) return
+      set({ loadingMessagesId: current.id, selectedConversationId: null })
+      try {
+        const verified = await live.openNative(current)
+        if (verified.id === current.id) set({ selectedConversationId: verified.id })
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Kiểm tra hội thoại trực tiếp trong Chrome.')
+      } finally {
+        set({ loadingMessagesId: null })
+      }
+      return
+    }
     set({ selectedConversationId: id })
     if (!id) return
     if (getServices().live) {

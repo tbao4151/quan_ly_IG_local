@@ -2,9 +2,10 @@ import type { BrowserContext, Page } from 'playwright'
 import { launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
-import { inspect, instagram, labels, Verification, type Visible } from './instagram'
+import { activeRow, previewVersion, uniqueTarget, type OpenRequest } from './navigation'
+import { type NavigationIntent, inspect, instagram, labels, Verification, type Visible } from './instagram'
 import { inboxError, InboxFailure, validateInbox, waitForInbox, type InboxError } from './inboxConnection'
-import { ensure, hash, iso, type Command, type Publish } from './core'
+import { ensure, SafeError, hash, iso, type Command, type Publish } from './core'
 import { operate } from './actions'
 
 const folders: InboxFolder[] = ['primary', 'general', 'requests']
@@ -17,6 +18,7 @@ interface Seen {
 }
 export interface LocalBrowser {
   context: BrowserContext
+  native?: boolean
   origin: `http://127.0.0.1:${number}`
 }
 
@@ -36,7 +38,7 @@ export class Agent {
   private closing = false
   private count = 0
   private timer?: NodeJS.Timeout
-  private dirty = true
+  private dirty = new Set<InboxFolder>(folders)
   private starting = false
   constructor(
     private profile: string,
@@ -68,14 +70,16 @@ export class Agent {
     return !!this.context && !this.closing
   }
   get native() {
-    return !this.localBrowser && process.platform === 'win32' && !!process.env.FLOWER_NATIVE
+    return this.localBrowser ? !!this.localBrowser.native : process.platform === 'win32' && !!process.env.FLOWER_NATIVE
   }
   get snapshot() {
     return {
       native: this.native,
+      selected: this.selected,
+      counts: Object.fromEntries(this.stats),
       statuses: this.statuses,
       conversations: this.conversations,
-      messages: Array.from(this.messages.values()).flat(),
+      messages: this.native ? [] : Array.from(this.messages.values()).flat(),
     }
   }
   get busy() {
@@ -87,6 +91,8 @@ export class Agent {
     this.states.set(source, { source, status, message, errorCode, updatedAt: iso() })
     if (errorCode) this.log?.(source + '_' + errorCode)
     if (status !== 'connected') {
+      if (this.rows.get(source)?.some(r => r.id === this.selected)) this.selected = null
+      this.stats.delete(source)
       this.rows.delete(source)
       this.messages.delete(source)
     }
@@ -100,12 +106,12 @@ export class Agent {
     this.paused = true
     for (const f of folders) this.fail(f, 'IG_LOGIN_REQUIRED')
   }
-  private async read(f: InboxFolder) {
+  private async read(f: InboxFolder, intent?: NavigationIntent) {
     ensure(!this.paused && !this.closing)
     const page = this.pages.get(f)
     ensure(page && !page.isClosed(), 'Tab đã đóng. Nhấn Kết nối lại.')
     try {
-      return await inspect(page, this.origin)
+      return await inspect(page, this.origin, intent, this.native)
     } catch (e) {
       if (e instanceof Verification) {
         this.halt()
@@ -120,13 +126,26 @@ export class Agent {
     const issue = validateInbox(state, account, f)
     if (issue) throw new InboxFailure(issue)
     if (!this.store.read('verified-account', false)) this.store.write('verified-account', true)
+    const selectionChanged = this.native && this.track(f, state)
     const prior = this.rows.get(f)
     const byId = new Map(prior?.map((c) => [c.id, c]))
     const messages = state.messages
     const latest = messages.at(-1)
     const next = state.rows.map((row) => {
-      // Ephemeral preview keys must not become durable identity or trigger reminders.
-      if (row.readOnly) return row
+      if (row.readOnly) {
+        const previous = byId.get(row.id)
+        const same = previous && previous.lastMessagePreview === row.lastMessagePreview
+        const incoming = previous && !same && row.lastMessageDirection === 'incoming' && row.lastMessagePreview
+        if (incoming) this.incoming(row, hash([row.displayName, row.lastMessagePreview]))
+        const seen = same && this.selected === row.id && previous.unread && !row.unread &&
+          latest?.direction === 'incoming' && latest.text === row.lastMessagePreview
+        return {
+          ...row,
+          seenAt: same ? previous.seenAt ?? (seen ? iso() : undefined) : undefined,
+          lastMessageDirection: same && row.lastMessageDirection === 'unknown'
+            ? previous.lastMessageDirection : row.lastMessageDirection,
+        }
+      }
       const active = state.thread === row.id && row.displayName === state.title
       const old = byId.get(row.id)
       const id = 'seen:' + hash([account, row.id])
@@ -168,13 +187,14 @@ export class Agent {
       }
       return conv
     })
-    const changed =
+    if (this.native) for (const row of next) row.previewVersion = previewVersion(row)
+    const changed = selectionChanged ||
       JSON.stringify(next) !== JSON.stringify(prior) ||
       JSON.stringify(messages) !== JSON.stringify(this.messages.get(f))
     this.rows.set(f, next)
     this.messages.set(f, messages)
     this.status(f, 'connected', next.some((r) => r.readOnly)
-      ? 'Đang đọc danh sách. Hội thoại thiếu mã Instagram chỉ hỗ trợ xem trước.'
+      ? 'Theo dõi danh sách đang tải trên Instagram.'
       : 'Đang theo dõi các hội thoại hiển thị.')
     if (changed) this.publish('conversation.updated')
   }
@@ -196,11 +216,9 @@ export class Agent {
     this.timer ??= setInterval(() => {
       if (this.paused || this.busy || this.closing) return
       this.count++
-      if (this.dirty || this.count % 6 === 0) {
-        this.dirty = false
-        this.refresh()
-      }
-    }, 4000)
+      if (this.count % 24 === 0) this.dirty = new Set(folders)
+      if (this.dirty.size) this.refresh()
+    }, 1000)
   }
   private async launch() {
     for (const f of folders) this.status(f, 'connecting', 'Đang kiểm tra Chrome.')
@@ -211,6 +229,8 @@ export class Agent {
       context.once('close', () => {
         if (this.context !== context) return
         this.context = undefined
+        this.confirmed = undefined
+        this.selected = null
         this.pages.clear()
         for (const f of folders) this.fail(f, 'IG_TAB_LOST')
       })
@@ -231,20 +251,23 @@ export class Agent {
           if (!this.closing) this.fail(f, 'IG_TAB_LOST')
         })
         page.on('domcontentloaded', () => {
-          this.dirty = true
+          this.dirty.add(f)
         })
         page.on('framenavigated', (frame) => {
-          if (frame === page?.mainFrame()) this.dirty = true
+          if (frame === page?.mainFrame()) this.dirty.add(f)
         })
         await page.exposeFunction('flowerChanged', () => {
-          this.dirty = true
+          this.dirty.add(f)
         })
       }
     }
     for (const f of folders) {
       const page = this.pages.get(f)!
       try {
-        if (page.url().startsWith(this.origin + '/')) await this.read(f)
+        if (page.url().startsWith(this.origin + '/')) {
+          const current = await this.read(f)
+          if (current.draft) throw new InboxFailure('IG_DRAFT')
+        }
         await page.goto(this.origin + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/'), {
           waitUntil: 'domcontentloaded',
           timeout: 12000,
@@ -272,7 +295,12 @@ export class Agent {
         ?.closest('[role=list],nav,aside,[role=navigation]')
       if (!root) return
       w.flowerObserver?.disconnect()
-      const observer = new MutationObserver(() => w.flowerChanged())
+      let timer: number | undefined
+      const notify = () => {
+        if (timer) return
+        timer = window.setTimeout(() => { timer = undefined; w.flowerChanged() }, 180)
+      }
+      const observer = new MutationObserver(notify)
       observer.observe(root, {
         subtree: true,
         childList: true,
@@ -280,6 +308,10 @@ export class Agent {
         attributes: true,
         attributeFilter: ['aria-label', 'aria-selected'],
       })
+      if (!w.flowerObserver) {
+        document.addEventListener('visibilitychange', notify)
+        root.addEventListener('scroll', notify, { capture: true, passive: true })
+      }
       w.flowerObserver = observer
     })
   }
@@ -294,6 +326,7 @@ export class Agent {
   private async scan() {
     for (const f of folders) {
       if (this.paused || this.closing) return
+      if (!this.dirty.delete(f)) continue
       const page = this.pages.get(f)
       if (!page || page.isClosed()) continue
       if (!page.url().startsWith(this.origin + '/')) {
@@ -302,14 +335,111 @@ export class Agent {
       }
       try {
         this.apply(f, await this.read(f))
-        if (this.count % 6 === 0) await this.observe(page)
+        if (this.count % 24 === 0) await this.observe(page)
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }
     }
   }
+  private selected: string | null = null
+  private confirmed?: { thread: string; row: string }
+  private stats = new Map<InboxFolder, { visible: number; loaded: number; observed: number }>()
+  private observed = new Map<InboxFolder, Set<string>>()
+
+  private track(f: InboxFolder, state: Visible) {
+    let keys = this.observed.get(f)
+    if (!keys) this.observed.set(f, keys = new Set())
+    for (const row of state.rows) {
+      if (keys.size >= 2000) keys.delete(keys.values().next().value!)
+      keys.add(row.id)
+    }
+    const counts = { loaded: state.rows.length, visible: state.inViewport ?? state.rows.length, observed: keys.size }
+    const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
+    this.stats.set(f, counts)
+    if (!state.foreground) return changed
+    const bound = this.confirmed
+    const same = bound && bound.thread === state.thread &&
+      state.rows.find(r => r.id === bound.row && r.displayName === state.title)
+    const next = activeRow(state)?.id ?? (same ? same.id : null)
+    if (!same) this.confirmed = undefined
+    if (this.selected === next) return changed
+    this.selected = next
+    return true
+  }
+
+  private async checkDrafts() {
+    for (const [f, tab] of this.pages) {
+      ensure(!tab.isClosed(), 'Cần kết nối lại Chrome.')
+      const status = await this.read(f)
+      ensure(!status.draft, 'Hoàn tất bản nháp trong Instagram trước khi đổi hội thoại.')
+    }
+  }
+
+  async focusTab(source: InboxFolder) {
+    const page = this.pages.get(source)
+    ensure(page && !this.busy && !this.paused && !this.closing, 'Chrome chưa sẵn sàng.')
+    this.commanding = true
+    try {
+      await this.pending
+      await this.checkDrafts()
+      ensure(!validateInbox(await this.read(source), this.account(), source), 'Kiểm tra thẻ trong Instagram.')
+      await page.bringToFront()
+      this.apply(source, await this.read(source))
+      return { source }
+    } finally {
+      this.commanding = false
+    }
+  }
+
+  async openNative(input: OpenRequest) {
+    const known = this.conversations.find(c => c.id === input.id && c.folder === input.source)
+    ensure(known && !this.busy && !this.paused && !this.closing, 'Chrome chưa sẵn sàng hoặc danh sách đã đổi.')
+    const command: Command = {
+      key: input.key, id: input.id, name: known.displayName, source: input.source,
+      action: input.order ? 'deposit' : 'open', order: input.order,
+    }
+    return this.queue.run(command, async (guard, commit) => {
+      this.commanding = true
+      try {
+        await this.pending
+        const page = this.pages.get(input.source)
+        ensure(page && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
+        const row = uniqueTarget(await this.read(input.source), this.account(), input)
+        if (input.order) await this.confirm(row, input.order)
+        await this.checkDrafts()
+        guard()
+        await page.bringToFront()
+        const before = await this.read(input.source)
+        uniqueTarget(before, this.account(), input)
+        guard()
+        if (activeRow(before)?.id !== row.id) {
+          const pressed = await this.read(input.source, { row, account: this.account().toLowerCase() })
+          ensure(pressed.clicked, 'Không xác định được đúng dòng. Hãy chọn trong Instagram.')
+          commit()
+        }
+        for (let i = 0; i < 20; i++) {
+          guard()
+          const state = await this.read(input.source)
+          if (state.thread && state.title === row.displayName && !validateInbox(state, this.account(), input.source) &&
+            (activeRow(state)?.id === row.id || (state.thread !== before.thread && !state.selectedRow &&
+              state.rows.some(r => r.id === row.id && r.displayName === row.displayName) &&
+              (!row.readOnly ? row.id === state.thread : state.rows.filter(r => r.displayName === row.displayName).length === 1)))) {
+            this.confirmed = { thread: state.thread, row: row.id }
+            this.apply(input.source, state)
+            return { id: row.id }
+          }
+          await page.waitForTimeout(200)
+        }
+        throw new SafeError('Không xác minh được hội thoại vừa mở. Kiểm tra trực tiếp Instagram.')
+      } finally {
+        this.commanding = false
+        this.dirty = new Set(folders)
+      }
+    })
+  }
+
   command(c: Command) {
-    ensure(!this.starting && !this.paused && !this.closing, 'Chrome chưa sẵn sàng.')
+    ensure(!this.native && !this.starting && !this.paused && !this.closing, 'Thao tác trực tiếp trong Instagram.')
     return this.queue.run(c, async (guard, commit) => {
       this.commanding = true
       try {
@@ -348,7 +478,7 @@ export class Agent {
         }
       } finally {
         this.commanding = false
-        this.dirty = true
+        this.dirty = new Set(folders)
       }
     })
   }

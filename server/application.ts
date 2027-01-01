@@ -1,3 +1,4 @@
+import { openSchema } from './navigation'
 import { NativeWindow, placement } from './native'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -15,6 +16,7 @@ import {
   settingsSchema,
   sheetsSchema,
   commandSchema,
+  folder,
   threadId,
   empty,
   changeSchema,
@@ -68,10 +70,12 @@ export function application(options: {
     if (!stopping && !sheets.locked && settings.sheets.sheetUrl)
       await sheets.sync().catch(() => log('sheets_unavailable'))
   }
-  const dock = new NativeWindow(process.env.FLOWER_NATIVE === 'separate')
+  const dock = new NativeWindow(!!options.localBrowser || process.env.FLOWER_NATIVE === 'separate')
   if (agent.native) route('/native', placement, async (input) => ({
     state: await dock.update(input, agent.browserReady),
   }))
+  if (agent.native) route('/native/tab', z.strictObject({ source: folder }), ({ source }) => agent.focusTab(source))
+  if (agent.native) route('/native/open', openSchema, input => agent.openNative(input))
   route('/snapshot', empty, snapshot)
   route('/inbox', empty, () => agent.snapshot)
   route('/orders', empty, () => sheets.snapshot)

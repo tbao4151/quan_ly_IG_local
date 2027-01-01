@@ -74,7 +74,8 @@ export function OrderInfoPanel({
     try {
       await onConfirmDepositMoveGeneral()
       setDepositOpen(false)
-      toast.success('Đã xác nhận tiền cọc và chuyển hội thoại sang hộp thư Chung.')
+      if (view?.conversation.previewVersion) toast.info('Đã kiểm tra cọc. Hãy chuyển sang Chung trực tiếp trong Instagram.')
+      else toast.success('Đã xác nhận tiền cọc và chuyển hội thoại sang hộp thư Chung.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không chuyển được hộp thư.')
     }
@@ -252,6 +253,7 @@ export function OrderInfoPanel({
       <DepositConfirmDialog
         open={depositOpen}
         onOpenChange={setDepositOpen}
+        native={!!view?.conversation.previewVersion}
         customerName={view?.conversation.displayName ?? ''}
         order={view?.match.order ?? null}
         loading={movingFolder}
@@ -310,7 +312,7 @@ function MatchedOrderDetails({
       )}
 
       {/* Prominent Deposit Confirmation CTA when in Chính + deposit > 0 */}
-      {view.canConfirmDeposit && !view.conversation.readOnly && (
+      {view.canConfirmDeposit && (!view.conversation.readOnly || view.conversation.previewVersion) && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50/85 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/50">
           <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
             Đơn hợp lệ đã có cọc <strong>{order.depositText ?? formatVnd(order.deposit)}</strong> trên Sheets.

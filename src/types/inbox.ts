@@ -36,6 +36,7 @@ export interface Conversation {
   lastMessageTimeLabel?: string
   /** A visible preview without a verifiable Instagram thread ID. */
   readOnly?: boolean
+  previewVersion?: string
   lastMessagePreview: string
   lastMessageDirection: MessageDirection | 'unknown'
   /** Last time a customer (incoming) message arrived. */

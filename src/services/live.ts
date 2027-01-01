@@ -21,6 +21,8 @@ interface Orders {
 }
 interface Inbox {
   native?: boolean
+  selected?: string | null
+  counts?: Partial<Record<Conversation['folder'], { visible: number; loaded: number; observed: number }>>
   statuses: AgentSourceState[]
   conversations: Conversation[]
   messages: Message[]
@@ -39,6 +41,8 @@ export interface Update {
   payload?: { item?: AppNotification; minutes?: number; preview?: string; key?: string }
 }
 export interface Live {
+  openNative: (row: Conversation, order?: Order) => Promise<{ id: string }>
+  focusTab: (source: Conversation['folder']) => Promise<unknown>
   place: (placement: Placement) => Promise<{ state: DockState }>
   subscribe: (change: (patch: Partial<Snapshot>, event: Update) => void, lost: () => void) => () => void
   mark: (ids: string[]) => Promise<AppNotification[]>
@@ -212,7 +216,15 @@ export function createLiveServices(): AppServices {
   }
   return {
     isMock: false,
-    live: { place: (input) => post('/native', input), subscribe, mark: (ids) => post('/read', { ids }), clear: () => post('/clear', { confirm: true }) },
+    live: {
+      place: (input) => post('/native', input),
+      focusTab: (source) => post('/native/tab', { source }),
+      openNative: (row, order) => post('/native/open', {
+        key: crypto.randomUUID(), id: row.id, source: row.folder, version: row.previewVersion,
+        order: order ? { id: order.id, version: order.version } : undefined,
+      }),
+      subscribe, mark: (ids) => post('/read', { ids }), clear: () => post('/clear', { confirm: true }),
+    },
     speech: new WebSpeechService(),
     settings: {
       load: () => state.settings,

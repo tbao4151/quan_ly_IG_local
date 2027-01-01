@@ -4,6 +4,7 @@ import { formatDateVi } from '@/utils/date'
 import { formatVnd } from '@/utils/format'
 
 export function DepositConfirmDialog({
+  native,
   open,
   onOpenChange,
   customerName,
@@ -11,6 +12,7 @@ export function DepositConfirmDialog({
   loading,
   onConfirm,
 }: {
+  native?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   customerName: string
@@ -25,8 +27,10 @@ export function DepositConfirmDialog({
       open={open}
       onOpenChange={onOpenChange}
       title="Xác nhận đã nhận cọc và chuyển sang Chung"
-      description={`Sau khi xác nhận, hội thoại của "${customerName}" sẽ được chuyển từ hộp thư Chính sang Chung trên Instagram.`}
-      confirmLabel="Xác nhận cọc, chuyển Chung"
+      description={native
+        ? 'CRM sẽ kiểm tra lại đơn và mở đúng hội thoại. Bạn thực hiện chuyển sang Chung trong Instagram.'
+        : `Sau khi xác nhận, hội thoại của "${customerName}" sẽ được chuyển từ hộp thư Chính sang Chung trên Instagram.`}
+      confirmLabel={native ? 'Xác nhận cọc, mở Instagram' : 'Xác nhận cọc, chuyển Chung'}
       confirmVariant="emerald"
       loading={loading}
       onConfirm={onConfirm}

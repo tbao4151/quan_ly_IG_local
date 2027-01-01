@@ -25,13 +25,13 @@ export function businessGroup(match: OrderMatch): BusinessGroup {
 
 /**
  * Minutes the shop has left a seen message unanswered, or null when not applicable:
- * last message must be incoming, already seen (not unread) and not replied to.
+ * A confirmed seen time survives a later manual mark as unread.
  * Message requests are ignored (they must be accepted first).
  */
 export function pendingReplyMinutes(conv: Conversation, now: Date): number | null {
   if (conv.folder === 'requests') return null
   if (conv.lastMessageDirection !== 'incoming') return null
-  if (conv.unread || !conv.seenAt) return null
+  if (!conv.seenAt) return null
   if (conv.lastOutgoingAt && conv.lastIncomingAt && conv.lastOutgoingAt >= conv.lastIncomingAt) return null
   return Math.max(0, minutesBetween(conv.seenAt, now))
 }

@@ -61,16 +61,15 @@ export function connectWorkspace(live: Live) {
       const { settings, links, agent, sheets, items } = patch
       if (settings && links) useSettingsStore.setState({ settings, manualLinks: links })
       if (agent) {
-        useAgentStore.setState({ native: !!agent.native })
+        useAgentStore.setState({ native: !!agent.native, counts: agent.counts })
         const old = useInboxStore.getState()
         const previous = new Map(old.conversations.map((c) => [c.id, c]))
         const conversations = agent.conversations.map((c) => {
           const existing = previous.get(c.id)
           return existing && JSON.stringify(existing) === JSON.stringify(c) ? existing : c
         })
-        const id = conversations.some((c) => c.id === old.selectedConversationId)
-          ? old.selectedConversationId
-          : null
+        const selected = agent.native ? agent.selected : old.selectedConversationId
+        const id = conversations.find(c => c.id === selected)?.id ?? null
         const warning = agent.statuses.find(
           (s) => s.status === 'login_required' || s.status === 'lost' || s.status === 'error',
         )

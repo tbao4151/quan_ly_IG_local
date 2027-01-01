@@ -49,6 +49,10 @@ Bản thử f0fc621 đã push. Đã tích hợp ghép cửa sổ độc lập v�
 
 05f1e0b đã push, 64 Vitest và 8 E2E qua. Khi chỉ đọc các ô thật, formattedValue thể hiện đơn vị khác số gốc ở 125 giá, 42 phí giao và 126 cọc dương. Dùng chuỗi của từng ô M/P/Q/R để hiển thị, không nhân số cố định, không thay đổi công thức, số gốc hoặc đường ghi. Tách nhãn Tên và SĐT trong cột L vì 106 kết quả cũ lẫn nhãn điện thoại vào địa chỉ. Đối chiếu khách vẫn chỉ theo H.
 
+### Điều hướng do người dùng yêu cầu
+
+455508e đã push. Đọc lại 126 đơn, 125 giá dương có định dạng, không còn nhãn SĐT trong phần địa chỉ. Chọn dòng CRM qua hàng đợi, đối chiếu tài khoản, nguồn, phiên bản và khóa gắn với phần tử, chặn bản nháp và tên trùng. Không lấy tên làm định danh. Chỉ đồng bộ lựa chọn sau khi có bằng chứng từ đường dẫn, dòng và tiêu đề. Dùng thao tác gốc cho gửi tin và chuyển hộp thư. Đổi giữa ba tab thật 26–51 ms trong lượt đo. Không thử mở khách thật. Một lần cuộn thử thay 5 dòng bằng 6 dòng khác. Bộ đếm tooltip phân biệt số dòng trong vùng nhìn, DOM và số khóa quan sát có giới hạn.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

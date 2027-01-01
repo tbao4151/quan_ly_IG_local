@@ -3,6 +3,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { chromium, type Page, type Browser } from 'playwright'
+import { activeRow, previewVersion, uniqueTarget } from './navigation'
 import { launchAgentBrowser } from './agentBrowser'
 import { attachment, inspect, Verification } from './instagram'
 import { inboxError, validateInbox, waitForInbox } from './inboxConnection'
@@ -247,6 +248,51 @@ it('distinguishes Instagram’s explicit empty Requests message from a customer 
   expect((await read()).recognized).toBe(true)
   await page.locator('span').evaluate(el => el.setAttribute('role', 'button'))
   expect((await read()).recognized).toBe(false)
+})
+
+it('opens only the current verified button, reads a selected thread and preserves drafts', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary') + '<textarea></textarea>')
+  await page.bringToFront()
+  const state = await read()
+  const row = state.rows[0]
+  const input = { key: randomUUID(), id: row.id, source: row.folder, version: previewVersion(row) }
+  expect(uniqueTarget(state, 'shop', input)).toEqual(row)
+  expect(() => uniqueTarget(state, 'other', input)).toThrow()
+  const target = { row, account: 'shop' }
+  await page.locator('textarea').fill('draft')
+  expect((await inspect(page, origin, target, true)).clicked).toBe(false)
+  await page.locator('textarea').fill('')
+  await page.locator('abbr').evaluate(el => { el.textContent = '2h' })
+  expect(() => uniqueTarget({ ...state, rows: [{ ...row, lastMessageTimeLabel: '2h' }] }, 'shop', input)).toThrow()
+  expect((await inspect(page, origin, target, true)).clicked).toBe(false)
+  await page.locator('abbr').evaluate(el => { el.textContent = '1h' })
+  await page.locator('div[role=button]').last().evaluate(el => {
+    el.addEventListener('click', () => {
+      history.pushState({}, '', '/direct/t/789/')
+      el.setAttribute('aria-selected', 'true')
+      document.querySelector('main')!.insertAdjacentHTML('beforeend', '<header><h2>Mai Anh</h2></header>')
+    })
+  })
+  const began = performance.now()
+  expect((await inspect(page, origin, target, true)).clicked).toBe(true)
+  const after = await read()
+  expect(activeRow(after)?.id).toBe(row.id)
+  expect(activeRow({ ...after, title: 'Other' })).toBeUndefined()
+  expect(performance.now() - began).toBeLessThan(2000)
+})
+
+it('rejects duplicate names, remounted rows and a changed folder without any clicks', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary'))
+  const row = (await read()).rows[0]
+  const target = { row, account: 'shop' }
+  await page.locator('[role=button]').last().evaluate(el => el.after(el.cloneNode(true)))
+  expect((await inspect(page, origin, target, true)).clicked).toBe(false)
+  await page.locator('[role=button]').nth(1).evaluate(el => el.remove())
+  expect((await inspect(page, origin, target, true)).clicked).toBe(false)
+  await page.getByRole('tab').first().evaluate(el => { el.textContent = 'General' })
+  expect((await inspect(page, origin, target, true)).clicked).toBe(false)
 })
 
 it('detects a closed tab', async () => {

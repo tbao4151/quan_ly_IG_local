@@ -151,6 +151,8 @@ describe('classification and notificationRules', () => {
     const minhThu = views.find((v) => v.conversation.id === 'c02')!
     expect(pendingReplyMinutes(minhThu.conversation, FIXED_NOW)).toBe(12)
     expect(minhThu.unansweredMinutes).toBe(12)
+    expect(pendingReplyMinutes({ ...minhThu.conversation, unread: true }, FIXED_NOW)).toBe(12)
+    expect(pendingReplyMinutes({ ...minhThu.conversation, seenAt: undefined }, FIXED_NOW)).toBeNull()
   })
 
   it('formats Vietnamese voice templates and computes due reminders', () => {

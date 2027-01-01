@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { getServices } from '@/services/registry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -159,7 +160,10 @@ export function InboxScreen() {
           error={error}
           now={now}
           onSelect={(id) => void selectConversation(id)}
-          onFolderChange={setFolderTab}
+          onFolderChange={(tab) => {
+            setFolderTab(tab)
+            if (native && tab !== 'all') void getServices().live?.focusTab(tab).catch(err => toast.error(err.message))
+          }}
           onSearchChange={setSearchQuery}
           onResetFilters={() => {
             setFolderTab('all')
@@ -238,6 +242,11 @@ export function InboxScreen() {
                 if (!selectedId) return
                 const order=activeView?.match.order
                 if(!order || orderError) throw new Error('Cần đồng bộ đơn trước khi xác nhận.')
+                const live = getServices().live
+                if (native && live && activeView) {
+                  await live.openNative(activeView.conversation, order)
+                  return
+                }
                 await moveToGeneral(selectedId, order)
               }}
             />
