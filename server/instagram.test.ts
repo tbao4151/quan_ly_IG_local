@@ -233,7 +233,8 @@ it('uses a sandboxed persistent profile with an explicit pipe and no unsafe Play
     expect(launch).toHaveBeenCalledWith('test-profile', expect.objectContaining({
       chromiumSandbox: true, ignoreDefaultArgs: true, channel: 'chrome', headless: false,
       args: ['--user-data-dir=test-profile', '--profile-directory=Default', '--remote-debugging-pipe',
-        '--enable-automation', '--no-first-run', '--no-default-browser-check', 'about:blank'],
+        '--enable-automation', '--no-first-run', '--no-default-browser-check', 'https://www.instagram.com/direct/inbox/',
+        'https://www.instagram.com/direct/inbox/', 'https://www.instagram.com/direct/requests/'],
     }))
   } finally {
     launch.mockRestore()

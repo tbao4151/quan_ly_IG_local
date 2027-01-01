@@ -45,12 +45,19 @@ export class NativeWindow {
     })
   }
 
+  prepare() {
+    if (!this.child && !this.closing && !this.separate) this.start()
+  }
+
   async update(layout: Placement, ready: boolean): Promise<DockState> {
     if (layout.mode === 'detach' || this.separate) {
       await this.stop()
       return 'separate'
     }
-    if (!ready || this.closing) return 'opening'
+    if (!ready || this.closing) {
+      if (this.child?.stdin.writable) this.child.stdin.write('0 0 0 0 0 0\n')
+      return 'opening'
+    }
     if (!this.child && layout.mode === 'place' && Date.now() >= this.nextStart && this.failures < 3) this.start()
     const input = this.child?.stdin
     if (input?.writable && !input.writableNeedDrain) {

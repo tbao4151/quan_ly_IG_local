@@ -59,6 +59,14 @@ Bản 5e04072 đã push. 68 Vitest, 9 E2E, lint, typecheck, build và audit qua.
 
 Phase 1 đối chiếu với 2b6dbf4. Đường đọc server/sheets.ts chỉ thêm formattedValue hiển thị. Sync đang gộp cả yêu cầu thủ công vào lượt đang chạy, chưa kiểm tra thứ tự SSE và response. Log có sheets_unavailable nhưng không lưu lỗi nhạy cảm. Đọc thật trước nâng cấp có 127 đơn với phiên bản, dòng cuối 129, 1.112 ms. DOM Primary có 7 dòng trong khi đã quan sát 47 khóa. General tương ứng 7 và 26. this.rows.set thay thế toàn bộ danh sách. Đang bỏ qua click khi loading và xóa lựa chọn trước xác minh. Dự kiến sửa scripts/native, server/agent*, instagram, navigation, sheets, application, live service, workspace, các store, panel và test liên quan.
 
+### Phase 2 — Cắt cửa sổ Agent
+
+Từ checkpoint 535f7c0. Windows.cs đo Chrome_RenderWidgetHostHWND theo client và DPI, Dock.cs dùng SetWindowRgn và bù khung ngoài. Style tiêu đề đơn thuần không cắt được toolbar trong client. Giữ ba tab do đó không đổi sang App Mode một trang cho Agent. dock.ps1 chờ đúng PID và cửa sổ có marker, ẩn khi khởi động, trả lại khung đầy đủ khi tách. server/agentBrowser.ts mở thẳng ba URL Direct, không truyền about:blank. NativeChromePanel dành 24px cho trạng thái và mở riêng vì giới hạn chiều cao window ở 125%. Đổi sang cửa sổ riêng khi tab ra ngoài Direct hoặc cần xác minh.
+
+Windows thật khởi động backend 2,25 giây. Chrome có sandbox, ba nguồn connected, 8/6/0 dòng và 127 đơn. Thử Windows khi ShellHost giữ foreground, chuyển chiều rộng 1030 → 865 → 1030, viewport đo cuối 500,83 kích thước 1030×907 khớp vùng clip 9,178 kích thước 1030×907. Không coi đây là kiểm chứng hiển thị foreground, file picker, đổi màn hình, IME hay không lóe cửa sổ trong vài khung hình đầu. Chrome đôi khi bỏ qua start-minimized. Khi thiếu viewport hợp lệ phải ẩn hoặc mở riêng. Tên lớp renderer có thể thay đổi theo Chrome.
+
+Phase 2 qua typecheck, lint, 68 Vitest, build, 9 E2E (21,9 giây), audit 0. Lượt đầu E2E đợi composer sau khi cảnh báo đã khóa nhập. Sửa thứ tự fixture nhập trước khi tạo cảnh báo và xác nhận số tin không tăng.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

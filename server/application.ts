@@ -72,7 +72,7 @@ export function application(options: {
   }
   const dock = new NativeWindow(!!options.localBrowser || process.env.FLOWER_NATIVE === 'separate')
   if (agent.native) route('/native', placement, async (input) => ({
-    state: await dock.update(input, agent.browserReady),
+    state: await dock.update(agent.needsBrowserUI ? { mode: 'detach' } : input, agent.browserReady),
   }))
   if (agent.native) route('/native/tab', z.strictObject({ source: folder }), ({ source }) => agent.focusTab(source))
   if (agent.native) route('/native/open', openSchema, input => agent.openNative(input))
@@ -87,6 +87,7 @@ export function application(options: {
   route('/order', changeSchema, (input) => sheets.update(input))
   route('/command', commandSchema, (input) => agent.command(input), 4250000)
   route('/connect', empty, async () => {
+    if (agent.native) dock.prepare()
     await agent.connect()
     return agent.statuses
   })
@@ -133,6 +134,7 @@ export function application(options: {
   })
   async function start() {
     void sync()
+    if (agent.native) dock.prepare()
     void agent.connect().catch(() => log('agent_unavailable'))
     timers.push(setInterval(() => void sync(), 45000))
     timers.push(

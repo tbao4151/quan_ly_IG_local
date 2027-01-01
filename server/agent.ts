@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from 'playwright'
-import { launchAgentBrowser } from './agentBrowser'
+import { inboxUrl, requestsUrl, launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
 import { activeRow, previewVersion, uniqueTarget, type OpenRequest } from './navigation'
@@ -67,7 +67,11 @@ export class Agent {
     return all.filter((c) => !duplicates.has(c.id))
   }
   get browserReady() {
-    return !!this.context && !this.closing
+    return !!this.context && !this.closing && !this.starting
+  }
+  get needsBrowserUI() {
+    return this.paused || (!this.starting && this.context?.pages().some(p =>
+      !this.localBrowser && !p.url().startsWith(this.origin + '/direct/')))
   }
   get native() {
     return this.localBrowser ? !!this.localBrowser.native : process.platform === 'win32' && !!process.env.FLOWER_NATIVE
@@ -223,7 +227,7 @@ export class Agent {
   private async launch() {
     for (const f of folders) this.status(f, 'connecting', 'Đang kiểm tra Chrome.')
     if (!this.context) {
-      const context = this.localBrowser?.context ?? (await launchAgentBrowser(this.profile))
+      const context = this.localBrowser?.context ?? (await launchAgentBrowser(this.profile, process.env.FLOWER_NATIVE === 'dock'))
       context.setDefaultTimeout(2500)
       this.context = context
       context.once('close', () => {
@@ -238,13 +242,14 @@ export class Agent {
     for (const f of folders) {
       let page = this.pages.get(f)
       if (!page || page.isClosed()) {
+        const initialUrl = f === 'requests' ? requestsUrl : inboxUrl
         page =
           this.context
             .pages()
             .find(
               (p) =>
                 !Array.from(this.pages.values()).includes(p) &&
-                ['about:blank', 'chrome://newtab/'].includes(p.url()),
+                [initialUrl, 'about:blank', 'chrome://newtab/'].includes(p.url()),
             ) ?? (await this.context.newPage())
         this.pages.set(f, page)
         page.on('close', () => {
@@ -264,11 +269,12 @@ export class Agent {
     for (const f of folders) {
       const page = this.pages.get(f)!
       try {
-        if (page.url().startsWith(this.origin + '/')) {
+        if (page.url().startsWith(this.origin + '/') && !page.isClosed()) {
           const current = await this.read(f)
           if (current.draft) throw new InboxFailure('IG_DRAFT')
         }
-        await page.goto(this.origin + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/'), {
+        const target = this.origin + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/')
+        if (page.url() !== target) await page.goto(target, {
           waitUntil: 'domcontentloaded',
           timeout: 12000,
         })

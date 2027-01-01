@@ -35,6 +35,42 @@ public static class CrmWin32 {
     [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr w, uint flags);
 
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr data);
+    [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr w, IntPtr region, bool paint);
+    [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr w, out Rect r);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
+
+    public static Rect ClipBounds(IntPtr w) {
+        Rect r;
+        return GetWindowRgnBox(w, out r) == 2 ? r : new Rect();
+    }
+    public static bool Clip(IntPtr w, Rect r) {
+        if (ClipBounds(w).Equals(r)) return true;
+        var region = CreateRectRgn(r.Left, r.Top, r.Right, r.Bottom);
+        if (region == IntPtr.Zero) return false;
+        if (SetWindowRgn(w, region, true) != 0) return true; // Windows owns the region on success.
+        DeleteObject(region);
+        return false;
+    }
+    public static void Unclip(IntPtr w) { SetWindowRgn(w, IntPtr.Zero, true); }
+    public static Rect Content(IntPtr w) {
+        var client = Client(w);
+        var viewport = new Rect();
+        EnumChildWindows(w, delegate(IntPtr child, IntPtr data) {
+            var name = new StringBuilder(64);
+            Rect r;
+            if (GetClassName(child, name, 64) == 0 || name.ToString() != "Chrome_RenderWidgetHostHWND" ||
+                !GetWindowRect(child, out r) || r.Top <= client.Top || r.Height <= 0 ||
+                Math.Abs(r.Bottom - client.Bottom) > 2 || Math.Abs(r.Width - client.Width) > 2 ||
+                Math.Abs(r.Left - client.Left) > 2) return true;
+            bool active = IsWindowVisible(child);
+            if (active || r.Top > viewport.Top) viewport = r;
+            return !active;
+        }, IntPtr.Zero);
+        return viewport;
+    }
+
     public static int Pid(IntPtr w) {
         int pid;
         return GetWindowThreadProcessId(w, out pid) == 0 ? 0 : pid;

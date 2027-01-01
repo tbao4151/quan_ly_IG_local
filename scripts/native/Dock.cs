@@ -50,6 +50,7 @@ public sealed class Dock : ApplicationContext {
         original = CrmWin32.Bounds(guest);
         maximized = CrmWin32.IsZoomed(guest);
         minimized = CrmWin32.IsIconic(guest);
+        if (!minimized) Hide("hidden");
         dispatcher.CreateControl();
         events = Changed;
         // Out-of-context notifications only. Never monitor keyboard or mouse input.
@@ -92,7 +93,7 @@ public sealed class Dock : ApplicationContext {
     }
 
     void Hide(string reason) {
-        if (CrmWin32.IsWindowVisible(guest) && !hidden) CrmWin32.ShowWindowAsync(guest, 0);
+        if (CrmWin32.IsWindowVisible(guest) && !CrmWin32.IsIconic(guest)) CrmWin32.ShowWindowAsync(guest, 0);
         hidden = true;
         Report(reason);
     }
@@ -111,10 +112,11 @@ public sealed class Dock : ApplicationContext {
             if (!IsWindowEnabled(guest)) return;
             IntPtr fg = CrmWin32.GetForegroundWindow();
             bool active = fg == host || fg == guest || CrmWin32.GetAncestor(fg, 3) == guest;
-            if (box[4] == 0 || (Stopwatch.GetTimestamp()-heartbeat) > 10 * Stopwatch.Frequency || CrmWin32.IsIconic(host) || !CrmWin32.IsWindowVisible(host) || !active) {
+            if (box[4] == 0 || (Stopwatch.GetTimestamp()-heartbeat) > 10 * Stopwatch.Frequency || CrmWin32.IsIconic(host) || !CrmWin32.IsWindowVisible(host)) {
                 Hide("hidden");
                 return;
             }
+            if (!active) Hide("hidden");
             CrmWin32.Rect r = CrmWin32.Client(host);
             int x = box[0], top = r.Height - box[5] + box[1], width = box[2], height = box[3];
             uint dpi = CrmWin32.GetDpiForWindow(host);
@@ -124,12 +126,28 @@ public sealed class Dock : ApplicationContext {
                 return;
             }
             if (CrmWin32.IsIconic(guest) || CrmWin32.IsZoomed(guest)) {
+                if (!active) return;
+                if (!CrmWin32.Clip(guest, new CrmWin32.Rect { Right = 1, Bottom = 1 })) { Hide("failed"); return; }
+                placed = true;
                 CrmWin32.ShowWindowAsync(guest, 4); // SW_SHOWNOACTIVATE
                 return;
             }
             CrmWin32.Rect g = CrmWin32.Bounds(guest);
-            int left = r.Left + x, y = r.Top + top;
+            var view = CrmWin32.Content(guest);
+            if (view.Height == 0) { Hide("failed"); return; }
+            int dx = view.Left - g.Left, dy = view.Top - g.Top;
+            var region = new CrmWin32.Rect { Left = dx, Top = dy, Right = dx + width, Bottom = dy + height };
+            int left = r.Left + x - dx, y = r.Top + top - dy;
+            width += g.Width - view.Width;
+            height += g.Height - view.Height;
+            if (!CrmWin32.Clip(guest, region)) { Hide("failed"); return; }
+            placed = true;
             bool changed = g.Left != left || g.Top != y || g.Width != width || g.Height != height;
+            if (!active) {
+                // Keep the hidden viewport ready without raising the Agent over another app.
+                if (changed) CrmWin32.SetWindowPos(guest, IntPtr.Zero, left, y, width, height, 0x14);
+                return;
+            }
             // Raise only within the active pair. Never use HWND_TOPMOST or activate the Agent.
             IntPtr above = GetWindow(host, 3); // GW_HWNDPREV
             bool raise = fg == host && above != guest;
@@ -145,7 +163,8 @@ public sealed class Dock : ApplicationContext {
                 placed = true;
                 hidden = false;
                 g = CrmWin32.Bounds(guest);
-                if (Math.Abs(g.Width-width) > 1 || Math.Abs(g.Height-height) > 1) {
+                if (!CrmWin32.Clip(guest, region) || Math.Abs(g.Left-left) > 1 || Math.Abs(g.Top-y) > 1 ||
+                    Math.Abs(g.Width-width) > 1 || Math.Abs(g.Height-height) > 1) {
                     Hide("small");
                     return;
                 }
@@ -166,9 +185,10 @@ public sealed class Dock : ApplicationContext {
         timer.Stop();
         foreach (IntPtr h in new [] { foregroundHook, hostHook, guestHook }) if (h != IntPtr.Zero) UnhookWinEvent(h);
         if (CrmWin32.Pid(guest) != guestPid || (!placed && !hidden)) return;
+        if (placed) CrmWin32.Unclip(guest);
         if (!maximized && !minimized) {
             CrmWin32.SetWindowPos(guest, IntPtr.Zero, original.Left, original.Top, original.Width, original.Height, 0x54);
-        } else CrmWin32.ShowWindowAsync(guest, minimized ? 7 : 3);
+        } else CrmWin32.ShowWindowAsync(guest, minimized ? 9 : 3);
     }
 
     public static void Run(int pid, string path) {

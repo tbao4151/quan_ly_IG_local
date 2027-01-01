@@ -78,13 +78,17 @@ export function NativeChromePanel() {
     }
   }, [detached])
   return (
+    <div className="flex min-w-0 flex-1 flex-col">
     <section ref={panel} data-testid="native-chrome" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-sm text-slate-500">
       <p role="status">{pending ? 'Đang mở hội thoại…' : issue?.message ?? notices[state]}</p>
       {issue && <p>{notices[state]}</p>}
-      {state !== 'separate' && state !== 'docked' && (
-        <button className="underline" type="button" onClick={() => setDetached(true)}>Mở Instagram trong cửa sổ riêng</button>
-      )}
       {issue && <button type="button" className="underline" onClick={() => void useAgentStore.getState().reconnectAll()}>Kết nối lại</button>}
     </section>
+    <div className="flex h-6 shrink-0 items-center justify-between gap-2 px-2 text-xs text-slate-500">
+      <span className="truncate">{pending ? 'Đang xác minh hội thoại…' : issue?.message ?? notices[state]}</span>
+      {state !== 'separate' && <button className="shrink-0 underline" type="button" onClick={() => setDetached(true)}>Mở Instagram trong cửa sổ riêng</button>}
+      {detached && <button className="shrink-0 underline" type="button" onClick={() => setDetached(false)}>Ghép lại</button>}
+    </div>
+    </div>
   )
 }

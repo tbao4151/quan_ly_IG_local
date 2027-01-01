@@ -116,14 +116,15 @@ test('live transport to three local DOM fixtures, explicit open, new message, qu
     expect(service.agent.conversations[0].seenAt).toBeUndefined()
     await page.getByTestId('btn-mark-unread').click()
     await expect(row).toHaveAttribute('data-unread', 'true')
+    await composer.fill('Must not send')
     await primary.evaluate(() => {
       const alert = document.createElement('div')
       alert.setAttribute('role', 'alert')
       alert.textContent = 'Try again later'
       document.body.append(alert)
     })
-    await composer.fill('Must not send')
-    await composer.press('Enter')
+    // The observer may already have removed the composer upon verification.
+    await page.keyboard.press('Enter')
     await expect
       .poll(() => service.agent.statuses.map((s) => s.status))
       .toEqual(['login_required', 'login_required', 'login_required'])
