@@ -7,7 +7,7 @@ import { namesMatch } from '@/domain/nameMatching'
 import { Storage } from './storage'
 import { GoogleGrid } from './google'
 import { Sheets } from './sheets'
-import { Agent } from './agent'
+import { Agent, type LocalBrowser } from './agent'
 import { Reminders } from './reminders'
 import { localHttp } from './http'
 import {
@@ -27,6 +27,7 @@ export function application(options: {
   directory: string
   root: string
   control: string
+  localBrowser?: LocalBrowser
   grid?: Pick<GoogleGrid, 'read' | 'write'>
   log: (code: string) => void
 }) {
@@ -51,6 +52,7 @@ export function application(options: {
     () => settings.instagramAccount ?? '',
     (conv, order) => sheets.confirm(conv, order),
     (conv, key) => reminders.incoming(conv, key, sheets.orders, links),
+    options.localBrowser,
   )
   const timers: NodeJS.Timeout[] = []
   const snapshot = () => ({

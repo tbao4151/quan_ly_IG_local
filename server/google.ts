@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -15,6 +17,8 @@ export function windowsCredential() {
     if (refresh) client = undefined
     if (!client) {
       try {
+        if (!existsSync(join(process.env.LOCALAPPDATA ?? '', 'FlowerCRM', 'config', 'google.dpapi')))
+          throw new Error()
         const { stdout } = await run(
           'powershell.exe',
           [

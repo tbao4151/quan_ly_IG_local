@@ -12,7 +12,15 @@ interface Seen {
   unread: boolean
   direction: Conversation['lastMessageDirection']
 }
+export interface LocalBrowser {
+  context: BrowserContext
+  origin: `http://127.0.0.1:${number}`
+}
+
 export class Agent {
+  private get origin() {
+    return this.localBrowser?.origin ?? instagram
+  }
   private context?: BrowserContext
   private pages = new Map<InboxFolder, Page>()
   private states = new Map<InboxFolder, AgentSourceState>()
@@ -34,6 +42,7 @@ export class Agent {
     private account: () => string,
     private confirm: (conv: Conversation, order: NonNullable<Command['order']>) => Promise<void>,
     private incoming: (c: Conversation, key: string) => void,
+    private localBrowser?: LocalBrowser,
   ) {
     this.queue = new CommandQueue(store)
     for (const f of folders) this.status(f, 'disconnected', 'Chưa mở Chrome.')
@@ -80,7 +89,7 @@ export class Agent {
     const page = this.pages.get(f)
     ensure(page && !page.isClosed(), 'Tab đã đóng. Nhấn Kết nối lại.')
     try {
-      return await inspect(page)
+      return await inspect(page, this.origin)
     } catch (e) {
       if (e instanceof Verification) this.halt(e)
       throw e
@@ -93,11 +102,12 @@ export class Agent {
     ensure(state.recognized && state.folder === f, 'Không nhận diện được hộp thư. Kiểm tra tab trong Chrome.')
     if (!this.store.read('verified-account', false)) this.store.write('verified-account', true)
     const prior = this.rows.get(f)
+    const byId = new Map(prior?.map((c) => [c.id, c]))
     const messages = state.messages
     const latest = messages.at(-1)
     const next = state.rows.map((row) => {
       const active = state.thread === row.id && row.displayName === state.title
-      const old = prior?.find((r) => r.id === row.id)
+      const old = byId.get(row.id)
       const id = 'seen:' + hash([account, row.id])
       const key = hash([row.lastMessageAt, row.lastMessagePreview])
       const saved = this.store.read<Seen | null>(id, null)
@@ -170,13 +180,15 @@ export class Agent {
   private async launch() {
     for (const f of folders) this.status(f, 'connecting', 'Đang kiểm tra Chrome.')
     if (!this.context) {
-      const context = await chromium.launchPersistentContext(this.profile, {
-        channel: 'chrome',
-        headless: false,
-        viewport: null,
-        acceptDownloads: false,
-        timeout: 20000,
-      })
+      const context =
+        this.localBrowser?.context ??
+        (await chromium.launchPersistentContext(this.profile, {
+          channel: 'chrome',
+          headless: false,
+          viewport: null,
+          acceptDownloads: false,
+          timeout: 20000,
+        }))
       context.setDefaultTimeout(2500)
       this.context = context
       context.once('close', () => {
@@ -204,6 +216,9 @@ export class Agent {
         page.on('domcontentloaded', () => {
           this.dirty = true
         })
+        page.on('framenavigated', (frame) => {
+          if (frame === page?.mainFrame()) this.dirty = true
+        })
         await page.exposeFunction('flowerChanged', () => {
           this.dirty = true
         })
@@ -212,8 +227,8 @@ export class Agent {
     for (const f of folders) {
       const page = this.pages.get(f)!
       try {
-        if (page.url().startsWith(instagram + '/')) await this.read(f)
-        await page.goto(instagram + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/'), {
+        if (page.url().startsWith(this.origin + '/')) await this.read(f)
+        await page.goto(this.origin + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/'), {
           waitUntil: 'domcontentloaded',
           timeout: 12000,
         })
@@ -265,12 +280,13 @@ export class Agent {
       if (this.paused || this.closing) return
       const page = this.pages.get(f)
       if (!page || page.isClosed()) continue
-      if (!page.url().startsWith(instagram + '/')) {
+      if (!page.url().startsWith(this.origin + '/')) {
         this.status(f, 'lost', 'Tab không ở Instagram.')
         continue
       }
       try {
         this.apply(f, await this.read(f))
+        if (this.count % 6 === 0) await this.observe(page)
       } catch (e) {
         if (!this.paused) this.status(f, 'error', safeMessage(e))
       }
@@ -292,7 +308,7 @@ export class Agent {
         )
         for (const f of folders) {
           const tab = this.pages.get(f)
-          if (tab && !tab.isClosed() && tab.url().startsWith(instagram + '/')) await this.read(f)
+          if (tab && !tab.isClosed() && tab.url().startsWith(this.origin + '/')) await this.read(f)
         }
         if (c.action === 'send') this.publish('message.send.started', { key: c.key })
         const result = await operate(
