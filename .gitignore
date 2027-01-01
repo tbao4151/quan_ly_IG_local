@@ -1,0 +1,60 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+*.tsbuildinfo
+
+# Environment / secrets (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Logs (may contain personal data)
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Chrome profiles, cookies, sessions (Instagram / Google) - never commit
+chrome-profile/
+chrome-profiles/
+.chrome-profile/
+user-data/
+*.cookies
+cookies.json
+storage-state*.json
+session*.json
+credentials*.json
+service-account*.json
+token*.json
+
+# Real customer data exports
+data/real/
+exports/
+*.xlsx
+*.csv
+
+# Temp / editor / OS
+tmp/
+.tmp/
+*.tmp
+.cache/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,237 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  buildConversationView,
+  countPriorities,
+  matchesFolderTab,
+  matchesNameSearch,
+  matchesPriority,
+  sortByLastMessage,
+} from '@/domain/classification'
+import { ResizableSplitHandle } from '@/components/shared'
+import { useNow } from '@/hooks/useNow'
+import {
+  useInboxStore,
+  useNavigationStore,
+  useOrdersStore,
+  useSettingsStore,
+} from '@/stores'
+import type { Order } from '@/types'
+import { PriorityBar } from './PriorityBar'
+import { ConversationListPanel } from './ConversationListPanel'
+import { ChatPanel } from './ChatPanel'
+import { OrderInfoPanel } from './OrderInfoPanel'
+
+const MIN_CHAT_WIDTH = 360
+
+export function InboxScreen() {
+  const now = useNow(15_000)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [containerWidth, setContainerWidth] = useState(1280)
+
+  const conversations = useInboxStore((s) => s.conversations)
+  const messagesByConversation = useInboxStore((s) => s.messagesByConversation)
+  const selectedId = useInboxStore((s) => s.selectedConversationId)
+  const folderTab = useInboxStore((s) => s.folderTab)
+  const priorityFilter = useInboxStore((s) => s.priorityFilter)
+  const searchQuery = useInboxStore((s) => s.searchQuery)
+  const loadingConversations = useInboxStore((s) => s.loadingConversations)
+  const loadingMessagesId = useInboxStore((s) => s.loadingMessagesId)
+  const sendingMessage = useInboxStore((s) => s.sendingMessage)
+  const movingConversationId = useInboxStore((s) => s.movingConversationId)
+  const error = useInboxStore((s) => s.error)
+
+  const loadConversations = useInboxStore((s) => s.loadConversations)
+  const selectConversation = useInboxStore((s) => s.selectConversation)
+  const sendMessage = useInboxStore((s) => s.sendMessage)
+  const markAsUnread = useInboxStore((s) => s.markAsUnread)
+  const acceptRequest = useInboxStore((s) => s.acceptRequest)
+  const moveToGeneral = useInboxStore((s) => s.moveToGeneral)
+  const moveToPrimary = useInboxStore((s) => s.moveToPrimary)
+  const setFolderTab = useInboxStore((s) => s.setFolderTab)
+  const togglePriorityFilter = useInboxStore((s) => s.togglePriorityFilter)
+  const clearPriorityFilter = useInboxStore((s) => s.clearPriorityFilter)
+  const setSearchQuery = useInboxStore((s) => s.setSearchQuery)
+
+  const orders = useOrdersStore((s) => s.orders)
+  const syncingOrders = useOrdersStore((s) => s.syncing)
+  const syncOrders = useOrdersStore((s) => s.syncOrders)
+  const setSelectedDate = useOrdersStore((s) => s.setSelectedDate)
+
+  const unansweredThreshold = useSettingsStore(
+    (s) => s.settings.reminders.unansweredMinutes,
+  )
+  const manualLinks = useSettingsStore((s) => s.manualLinks)
+  const linkConversationOrder = useSettingsStore((s) => s.linkConversationOrder)
+
+  const leftWidth = useNavigationStore((s) => s.inboxLeftWidth)
+  const rightWidth = useNavigationStore((s) => s.inboxRightWidth)
+  const rightCollapsed = useNavigationStore((s) => s.inboxRightCollapsed)
+  const setInboxLeftWidth = useNavigationStore((s) => s.setInboxLeftWidth)
+  const setInboxRightWidth = useNavigationStore((s) => s.setInboxRightWidth)
+  const toggleInboxRightPanel = useNavigationStore((s) => s.toggleInboxRightPanel)
+  const setScreen = useNavigationStore((s) => s.setScreen)
+  const setHighlightedOrderId = useNavigationStore((s) => s.setHighlightedOrderId)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width
+      if (w && w > 0) setContainerWidth(w)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  const allViews = useMemo(
+    () =>
+      sortByLastMessage(
+        conversations.map((c) =>
+          buildConversationView(c, orders, manualLinks, now, unansweredThreshold),
+        ),
+      ),
+    [conversations, orders, manualLinks, now, unansweredThreshold],
+  )
+
+  const priorityCounts = useMemo(() => countPriorities(allViews), [allViews])
+
+  const filteredViews = useMemo(
+    () =>
+      allViews.filter(
+        (v) =>
+          matchesFolderTab(v.conversation, folderTab) &&
+          matchesPriority(v, priorityFilter) &&
+          matchesNameSearch(v.conversation, searchQuery),
+      ),
+    [allViews, folderTab, priorityFilter, searchQuery],
+  )
+
+  const activeView = useMemo(
+    () => allViews.find((v) => v.conversation.id === selectedId) ?? null,
+    [allViews, selectedId],
+  )
+
+  // Keep left + right panels clamped to container width so middle chat panel never gets squeezed
+  const maxSideBudget = Math.max(460, containerWidth - MIN_CHAT_WIDTH)
+  const effectiveRightWidth = rightCollapsed
+    ? 0
+    : Math.min(rightWidth, Math.max(270, Math.floor(maxSideBudget * 0.52)))
+  const effectiveLeftWidth = Math.min(
+    leftWidth,
+    Math.max(230, maxSideBudget - effectiveRightWidth),
+  )
+
+  const handleOpenOrderInTable = (order: Order) => {
+    const targetDate = order.groupDate || order.receiveDate
+    if (targetDate) setSelectedDate(targetDate)
+    setHighlightedOrderId(order.id)
+    setScreen('orders')
+  }
+
+  return (
+    <div data-testid="screen-inbox" className="flex h-full w-full flex-col overflow-hidden">
+      <PriorityBar
+        counts={priorityCounts}
+        activeFilter={priorityFilter}
+        onToggle={togglePriorityFilter}
+        onClear={clearPriorityFilter}
+        rightCollapsed={rightCollapsed}
+        onToggleRightPanel={toggleInboxRightPanel}
+      />
+
+      <div ref={containerRef} className="flex min-h-0 flex-1 overflow-hidden">
+        <ConversationListPanel
+          width={effectiveLeftWidth}
+          views={filteredViews}
+          totalViews={allViews}
+          selectedId={selectedId}
+          folderTab={folderTab}
+          priorityFilter={priorityFilter}
+          searchQuery={searchQuery}
+          loading={loadingConversations}
+          error={error}
+          now={now}
+          onSelect={(id) => void selectConversation(id)}
+          onFolderChange={setFolderTab}
+          onSearchChange={setSearchQuery}
+          onResetFilters={() => {
+            setFolderTab('all')
+            clearPriorityFilter()
+            setSearchQuery('')
+          }}
+          onRetry={() => void loadConversations()}
+        />
+
+        <ResizableSplitHandle
+          ariaLabel="Điều chỉnh chiều rộng danh sách hội thoại"
+          direction={1}
+          value={effectiveLeftWidth}
+          min={230}
+          max={380}
+          defaultValue={268}
+          onChange={setInboxLeftWidth}
+        />
+
+        <ChatPanel
+          view={activeView}
+          messages={selectedId ? (messagesByConversation[selectedId] ?? []) : []}
+          loadingMessages={Boolean(selectedId && loadingMessagesId === selectedId)}
+          sending={sendingMessage}
+          moving={Boolean(selectedId && movingConversationId === selectedId)}
+          now={now}
+          onSendMessage={async (input) => {
+            if (!selectedId) return
+            await sendMessage(selectedId, input)
+          }}
+          onMarkAsUnread={async () => {
+            if (!selectedId) return
+            await markAsUnread(selectedId)
+          }}
+          onAcceptRequest={async () => {
+            if (!selectedId) return
+            await acceptRequest(selectedId)
+          }}
+          onMoveToGeneral={async () => {
+            if (!selectedId) return
+            await moveToGeneral(selectedId)
+          }}
+          onMoveToPrimary={async () => {
+            if (!selectedId) return
+            await moveToPrimary(selectedId)
+          }}
+        />
+
+        {!rightCollapsed && (
+          <>
+            <ResizableSplitHandle
+              ariaLabel="Điều chỉnh chiều rộng panel đơn hàng"
+              direction={-1}
+              value={effectiveRightWidth}
+              min={270}
+              max={420}
+              defaultValue={308}
+              onChange={setInboxRightWidth}
+            />
+            <OrderInfoPanel
+              width={effectiveRightWidth}
+              view={activeView}
+              syncing={syncingOrders}
+              movingFolder={Boolean(selectedId && movingConversationId === selectedId)}
+              onCollapse={toggleInboxRightPanel}
+              onSyncSheets={syncOrders}
+              onSelectManualOrder={(orderId) => {
+                if (!selectedId) return
+                linkConversationOrder(selectedId, orderId)
+              }}
+              onOpenOrderInTable={handleOpenOrderInTable}
+              onConfirmDepositMoveGeneral={async () => {
+                if (!selectedId) return
+                await moveToGeneral(selectedId)
+              }}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
