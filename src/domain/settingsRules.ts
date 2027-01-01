@@ -5,10 +5,10 @@ export const DEFAULT_DELIVERY_REMINDERS = [30, 15, 5]
 
 export const DEFAULT_SHEETS_CONFIG = {
   sheetUrl:
-    'https://docs.google.com/spreadsheets/d/1QPXlZgk5rWOo4wEYvsHY9-gbzQc2CmrUqL6hWkHY3yQ/edit?usp=sharing',
+    'https://docs.google.com/spreadsheets/d/example-flower-crm-fixture/edit',
   tabName: 'T12_26',
   appsScriptUrl:
-    'https://script.google.com/macros/s/AKfycbzMq-G9KeQHg4tDDFuZybgBpE7ykmfIaNgFNAPgwrLjEJrtADR-on2vSnbAKpAipJu_/exec',
+    'https://script.google.com/macros/s/example-flower-crm-fixture/exec',
 } as const
 
 const allTypes = (value: NotificationTypeSettings): Record<NotificationType, NotificationTypeSettings> => ({
@@ -76,23 +76,15 @@ export interface SettingsValidation {
   deliveryReminderMinutes?: string
 }
 
-const isUrl = (v: string) => {
-  try {
-    const u = new URL(v)
-    return u.protocol === 'https:' || u.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
+export const sheetId = (url: string) =>
+  /^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]{10,180})(?:\/edit|\/)?(?:[?#][^\s]*)?$/.exec(url)?.[1]
 
 export function validateSettings(s: AppSettings): SettingsValidation {
   const errors: SettingsValidation = {}
   const sheetUrl = s.sheets.sheetUrl.trim()
-  if (sheetUrl && !isUrl(sheetUrl)) errors.sheetUrl = 'Đường dẫn không hợp lệ.'
-  else if (sheetUrl && !/docs\.google\.com\/spreadsheets\//.test(sheetUrl))
-    errors.sheetUrl = 'Đường dẫn cần có dạng https://docs.google.com/spreadsheets/...'
+  if (sheetUrl && !sheetId(sheetUrl)) errors.sheetUrl = 'Cần URL Google Sheets HTTPS hợp lệ.'
   const script = s.sheets.appsScriptUrl.trim()
-  if (script && !isUrl(script)) errors.appsScriptUrl = 'Đường dẫn không hợp lệ.'
+  if (script && !isAppsScriptUrl(script)) errors.appsScriptUrl = 'Đường dẫn không hợp lệ.'
   if (sheetUrl && !s.sheets.tabName.trim()) errors.tabName = 'Nhập tên tab chứa dữ liệu đơn hàng.'
   if (!Number.isInteger(s.reminders.unansweredMinutes) || s.reminders.unansweredMinutes < 1 || s.reminders.unansweredMinutes > 240)
     errors.unansweredMinutes = 'Nhập số phút từ 1 đến 240.'
@@ -102,5 +94,5 @@ export function validateSettings(s: AppSettings): SettingsValidation {
 }
 
 export function isAppsScriptUrl(v: string): boolean {
-  return /^https:\/\/script\.google\.com\//.test(v.trim())
+  return /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,220}\/exec$/.test(v.trim())
 }

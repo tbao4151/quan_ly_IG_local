@@ -99,15 +99,9 @@ Khi tích hợp thật hoàn tất, đổi cờ `isMock: false` trong `AppServic
 
 ---
 
-## 6. Cấu hình Google Sheets mặc định trong dự án
+## 6. Cấu hình Google Sheets
 
-Cấu hình mặc định hiện đặt tại `src/domain/settingsRules.ts` (`DEFAULT_SHEETS_CONFIG`) và có thể đổi trực tiếp trên màn hình **Cài đặt**:
-
-- **Google Sheets URL:** `https://docs.google.com/spreadsheets/d/1QPXlZgk5rWOo4wEYvsHY9-gbzQc2CmrUqL6hWkHY3yQ/edit?usp=sharing`
-- **Tên tab mẫu:** `T12_26` (người dùng đặt tên tab theo tháng như `T12_26`, `T01_27`...)
-- **Google Apps Script tạo đơn:** `https://script.google.com/macros/s/AKfycbzMq-G9KeQHg4tDDFuZybgBpE7ykmfIaNgFNAPgwrLjEJrtADR-on2vSnbAKpAipJu_/exec`
-
----
+Đường dẫn riêng chỉ lưu cục bộ. Xem `docs/GOOGLE_SHEETS_SETUP.md`. Chỉ đổi tab theo lựa chọn người dùng.
 
 ## 7. Quy tắc chỉnh sửa code và lệnh kiểm tra
 

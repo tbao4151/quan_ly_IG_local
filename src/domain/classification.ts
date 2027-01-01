@@ -17,7 +17,7 @@ export interface ConversationView {
  * "Đã đặt hàng" wins over "Hậu mãi".
  */
 export function businessGroup(match: OrderMatch): BusinessGroup {
-  const relevant = match.manual && match.order ? [match.order] : match.candidates
+  const relevant = match.candidates
   if (relevant.some(isActiveOrder)) return 'ordered'
   if (relevant.some(isDeliveredOrder)) return 'aftercare'
   return 'new'
@@ -45,7 +45,7 @@ export function isUnanswered(conv: Conversation, now: Date, thresholdMinutes: nu
 export function canConfirmDeposit(conv: Conversation, match: OrderMatch): boolean {
   if (conv.folder !== 'primary') return false
   if (match.status !== 'matched' || !match.order) return false
-  return isActiveOrder(match.order) && (match.order.deposit ?? 0) > 0
+  return match.candidates.filter(isActiveOrder).length === 1 && isActiveOrder(match.order) && (match.order.deposit ?? 0) > 0
 }
 
 export function buildConversationView(

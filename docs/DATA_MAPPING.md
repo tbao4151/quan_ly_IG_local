@@ -6,7 +6,7 @@ Tài liệu này mô tả chính xác cấu trúc bảng tính Google Sheets hi�
 
 ## 1. Cấu trúc tổng quát của trang tính
 
-- **Spreadsheet mẫu mặc định:** `https://docs.google.com/spreadsheets/d/1QPXlZgk5rWOo4wEYvsHY9-gbzQc2CmrUqL6hWkHY3yQ/edit?usp=sharing`
+- Cấu hình bảng tính riêng tại Cài đặt.
 - **Quy ước tên tab theo tháng:** ví dụ `T12_26`, `T01_27`... (người dùng thay đổi tên tab trong màn hình **Cài đặt → Google Sheets** khi sang tháng mới).
 - **Dòng 1:** Tiêu đề trang tính / ghi chú chung.
 - **Dòng 2 (`headerRow = 2`):** Dòng tiêu đề cột từ `A` đến `W`.

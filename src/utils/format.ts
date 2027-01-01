@@ -23,10 +23,10 @@ export function parseMoney(value: unknown): number | null {
   const s = String(value).trim()
   if (!s || s === '-' || s === '—') return null
   const negative = /^-|^\(.*\)$/.test(s)
-  const digits = s.replace(/[^\d]/g, '')
-  if (!digits) return null
-  const n = Number(digits)
-  return negative ? -n : n
+  const amount = s.replace(/^\((.*)\)$/, '$1').replace(/^-/,'').replace(/\s*(?:₫|đ|vnd)$/i, '')
+  if (!/^(?:\d+|\d{1,3}([., ])\d{3}(?:\1\d{3})*)$/.test(amount)) return null
+  const n = Number(amount.replace(/[., ]/g, ''))
+  return Number.isSafeInteger(n) ? (negative ? -n : n) : null
 }
 
 export function initials(name: string): string {
