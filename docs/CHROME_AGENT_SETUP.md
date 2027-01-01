@@ -25,9 +25,27 @@ Chạy `run.bat` để mở hoặc phóng to lại cửa sổ ứng dụng. Kh�
 
 ## Những gì đã xác minh
 
-Đã chạy Chrome Windows và nhận trạng thái yêu cầu đăng nhập tại Direct. Đã kiểm thử bằng HTML cục bộ với tên vai trò Việt và Anh. Chưa xác nhận tính khả dụng của bất kỳ thao tác sau đăng nhập nào trên tài khoản thật.
+Đã kiểm tra cả ba nguồn trên Instagram thật giao diện tiếng Anh trong Chrome Windows. Agent đối chiếu tên tài khoản ở đầu danh sách và liên kết Profile, kể cả khi nhãn Profile bị thu gọn. Hai dấu hiệu phải thống nhất nếu cùng có mặt. Requests không có tiêu đề tài khoản nên phải xác minh bằng liên kết hồ sơ. Agent kiểm tra đường dẫn và tiêu đề Message requests hoặc thẻ đang chọn. Primary và General dùng thẻ có aria-selected. Các nhãn tiếng Việt đã kiểm thử bằng HTML cục bộ.
 
-Agent cần một liên kết hồ sơ xác định được, tab đã chọn, liên kết hội thoại /direct/t/... và tiêu đề đúng tên. Tin nhắn cần có cấu trúc và nhãn người gửi nhận diện được. Không đọc lịch sử ngoài DOM. Thiếu giờ thì hiển thị dấu gạch. Ảnh đến chỉ hiện mô tả nếu nhận diện được. Không lấy avatar từ URL bên ngoài. Nếu DOM chỉ có nút không định danh, danh sách ảo, tên bị rút gọn, không có trạng thái gửi hoặc hộp thư không hỗ trợ một thao tác, CRM có thể khóa thao tác hoặc báo chưa xác định.
+Một số phiên bản Instagram hiển thị hội thoại dưới dạng nút. Khi thiếu liên kết có mã hội thoại, CRM vẫn hiển thị tên, bản xem trước, thời gian tương đối và dấu chưa đọc. Khóa tạm chỉ có hiệu lực khi dòng còn trong DOM. Chọn dòng trong CRM để đối chiếu cột H. Không thể lưu liên kết thủ công, gửi tin, đổi trạng thái hoặc xác nhận chuyển hộp thư bằng khóa tạm. Khi cần xử lý, dùng trực tiếp Chrome Agent. CRM không mở tin nhắn để thu thập mã. Chỉ các dòng Instagram đã tải được đồng bộ. Không tự cuộn hoặc mở Hidden Requests.
+
+## Chẩn đoán kết nối
+
+| Mã | Hướng xử lý |
+| --- | --- |
+| IG_ACCOUNT_MISSING | Lưu username của shop trong Cài đặt. |
+| IG_ACCOUNT_MISMATCH | Tài khoản đang mở khác tài khoản đã lưu. Kiểm tra Chrome Agent. |
+| IG_ACCOUNT_CONFLICT | Tên ở tiêu đề khác liên kết hồ sơ. Kiểm tra tài khoản và tải lại. |
+| IG_ACCOUNT_SELECTOR | Không thấy dấu hiệu xác minh. Kiểm tra thẻ Direct và cấu trúc giao diện. |
+| IG_LOADING | Chờ tải xong rồi kết nối lại. |
+| IG_FOLDER_SELECTOR, IG_FOLDER_MISMATCH | Thiếu hoặc sai thẻ được chọn. Kiểm tra nguồn tương ứng. |
+| IG_ROWS_SELECTOR | Không thể xác nhận danh sách hoặc trạng thái trống. |
+| IG_LOGIN_REQUIRED | Đăng nhập hoặc xác minh thủ công. |
+| IG_BROWSER, IG_DOM, IG_TAB_LOST | Kiểm tra cửa sổ Agent và các tab, sau đó kết nối lại. |
+
+Log lỗi kết nối chỉ ghi nguồn và mã lỗi kèm thời gian và thành phần. Không gửi HTML, ảnh chụp hoặc dữ liệu thật khi báo lỗi.
+
+## Thao tác khi có mã hội thoại xác thực
 
 Chỉ gửi văn bản tối đa 2.000 ký tự hoặc tệp JPEG/PNG tối đa 3 MiB được chọn thủ công. Chọn tệp xong phải bấm Gửi. Không có tự trả lời, xử lý hàng loạt, cuộn tự động hay tự mở Spam. Không thử lại lệnh có kết quả chưa rõ. Ưu tiên kiểm thử với tài khoản thử nghiệm được phép và người nhận đã đồng ý.
 

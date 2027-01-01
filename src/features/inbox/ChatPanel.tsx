@@ -126,6 +126,17 @@ export function ChatPanel({
   }
 
   const { conversation: conv, group, unansweredMinutes } = view
+  if (conv.readOnly) {
+    return (
+      <section className="flex h-full min-w-0 flex-1 items-center justify-center bg-slate-50/50 dark:bg-slate-950">
+        <EmptyState
+          icon={<MessageSquare className="h-4 w-4" />}
+          title="Chỉ xem trước hội thoại"
+          description="Instagram không hiển thị mã hội thoại. Bạn có thể đối chiếu đơn ở đây và trả lời trực tiếp trong Chrome Agent."
+        />
+      </section>
+    )
+  }
   const isRequest = conv.folder === 'requests'
 
   const submitText = async () => {

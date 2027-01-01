@@ -3,7 +3,9 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { createServer } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { chromium, type Page, type Browser } from 'playwright'
+import { launchAgentBrowser } from './agentBrowser'
 import { attachment, inspect, Verification } from './instagram'
+import { inboxError, validateInbox, waitForInbox } from './inboxConnection'
 import { operate } from './actions'
 import type { Command } from './core'
 import type { InboxFolder } from '@/types'
@@ -36,7 +38,7 @@ beforeAll(async () => {
   const addr = server.address()
   if (!addr || typeof addr === 'string') throw Error()
   origin = 'http://127.0.0.1:' + addr.port
-  browser = await chromium.launch({ channel: process.platform === 'win32' ? 'chrome' : undefined })
+  browser = await chromium.launch({ chromiumSandbox: true, channel: process.platform === 'win32' ? 'chrome' : undefined })
   page = await browser.newPage()
   page.setDefaultTimeout(2000)
 }, 20000)
@@ -138,6 +140,105 @@ it('rejects a falsely labelled image and detects a selected PNG without reading 
     ).name,
   ).toBe('image.png')
 })
+// Reconstructed from the visible structure only. No production HTML or customer data.
+function buttonInbox(folder: string, profile = 'shop', heading = 'shop') {
+  return `<a href="/${profile}/" role="link"><span hidden>Profile</span></a>
+    <main><div role="navigation" aria-label="Thread list">
+      <div role="button"><h2 dir="auto"><span>${heading}</span></h2></div>
+      <div role="tablist"><div role="tab" aria-selected="true">${folder}</div>
+      <div role="tab" aria-selected="false">Requests (1)</div></div>
+      <div role="button"><span dir="auto"><span><span title="Mai Anh">Mai Anh</span></span></span>
+        <div><span dir="auto"><span>Unread</span></span>
+        <div><span aria-hidden="true">·</span><span dir="auto"><abbr aria-label="an hour ago">1h</abbr></span></div></div>
+      </div>
+    </div></main>`
+}
+
+it.each(['Primary', 'Chính', 'General', 'Chung'])('reads a %s preview without inventing a thread ID', async (text) => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox(text))
+  const state = await read()
+  const folder = ['Primary', 'Chính'].includes(text) ? 'primary' : 'general'
+  expect(validateInbox(state, 'Shop', folder)).toBeUndefined()
+  expect(state.rows).toHaveLength(1)
+  expect(state.rows[0]).toMatchObject({
+    folder, displayName: 'Mai Anh', lastMessagePreview: 'Unread', unread: false,
+    readOnly: true, lastMessageAt: '', lastMessageTimeLabel: '1h', instagramUrl: '',
+  })
+  expect(state.rows[0].id).toMatch(/^view:/)
+  expect((await read()).rows[0].id).toBe(state.rows[0].id)
+  await page.locator('span[title]').evaluate(el => el.setAttribute('title', 'Mai Lan'))
+  expect((await read()).rows[0].id).not.toBe(state.rows[0].id)
+})
+
+it.each([['Message requests', 'Profile', 'Unread'], ['Tin nhắn đang chờ', 'Trang cá nhân', 'Chưa đọc']])(
+  'checks %s against its own route, hidden profile caption and unread suffix',
+  async (heading, profile, unread) => {
+    await page.goto(origin + '/direct/requests/')
+    await page.setContent(buttonInbox('Primary').replace('>Profile<', '>' + profile + '<'))
+    await page.locator('[role=tablist]').evaluate(el => el.remove())
+    await page.locator('h2').evaluate((el, text) => { el.textContent = text }, heading)
+    await page.locator('div[role=button]').last().evaluate((el, text) => {
+      const mark = document.createElement('div')
+      mark.textContent = text
+      el.append(mark)
+    }, unread)
+    const state = await read()
+    expect(validateInbox(state, 'shop', 'requests')).toBeUndefined()
+    expect(state.rows[0].unread).toBe(true)
+    await page.evaluate(() => history.replaceState({}, '', '/direct/inbox/'))
+    expect(validateInbox(await read(), 'shop', 'requests')).toBe('IG_FOLDER_SELECTOR')
+  },
+)
+
+it('distinguishes missing settings, missing selectors, conflicting and wrong accounts and incomplete rows', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary', 'another'))
+  const reason = async () => validateInbox(await read(), 'shop', 'primary')
+  expect(await reason()).toBe('IG_ACCOUNT_CONFLICT')
+  await page.locator('a').evaluate(el => el.remove())
+  expect(await reason()).toBeUndefined()
+  expect(validateInbox(await read(), '', 'primary')).toBe('IG_ACCOUNT_MISSING')
+  expect(validateInbox(await read(), 'other', 'primary')).toBe('IG_ACCOUNT_MISMATCH')
+  expect(validateInbox(await read(), 'shop', 'general')).toBe('IG_FOLDER_MISMATCH')
+  await page.locator('abbr').evaluate(el => el.remove())
+  expect(await reason()).toBe('IG_ROWS_SELECTOR')
+  await page.locator('h2').evaluate(el => el.remove())
+  expect(await reason()).toBe('IG_ACCOUNT_SELECTOR')
+  await page.locator('main').evaluate(el => el.innerHTML = '<div role="progressbar"></div>')
+  expect(await reason()).toBe('IG_LOADING')
+  expect(inboxError(new Error('sensitive payload'))).toBe('IG_DOM')
+})
+
+it('waits for hydration and replacement of stale rows after a list tab switch', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary'))
+  const first = await read()
+  const switched = { ...first, folder: 'general' as const }
+  const refreshed = { ...switched, rows: [{ ...first.rows[0], id: 'view:other' }] }
+  const sequence = [{ ...first, loading: true }, first, switched, refreshed]
+  const select = vi.fn(async () => {})
+  const ready = await waitForInbox(async () => sequence.shift() ?? refreshed, 'shop', 'general', select)
+  expect(ready).toBe(refreshed)
+  expect(select).toHaveBeenCalledTimes(1)
+  await expect(waitForInbox(read, 'wrong', 'general', select)).rejects.toMatchObject({ code: 'IG_ACCOUNT_MISMATCH' })
+  expect(select).toHaveBeenCalledTimes(1)
+})
+
+it('uses a sandboxed persistent profile with an explicit pipe and no unsafe Playwright defaults', async () => {
+  const launch = vi.spyOn(chromium, 'launchPersistentContext').mockRejectedValue(new Error('test launch'))
+  try {
+    await expect(launchAgentBrowser('test-profile')).rejects.toThrow('test launch')
+    expect(launch).toHaveBeenCalledWith('test-profile', expect.objectContaining({
+      chromiumSandbox: true, ignoreDefaultArgs: true, channel: 'chrome', headless: false,
+      args: ['--user-data-dir=test-profile', '--profile-directory=Default', '--remote-debugging-pipe',
+        '--enable-automation', '--no-first-run', '--no-default-browser-check', 'about:blank'],
+    }))
+  } finally {
+    launch.mockRestore()
+  }
+})
+
 it('detects a closed tab', async () => {
   const closed = await browser.newPage()
   await closed.goto(origin + '/direct/inbox/')

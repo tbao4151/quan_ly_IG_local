@@ -1,8 +1,10 @@
-import { chromium, type BrowserContext, type Page } from 'playwright'
+import type { BrowserContext, Page } from 'playwright'
+import { launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
-import { inspect, instagram, button, labels, Verification, type Visible } from './instagram'
-import { ensure, hash, iso, safeMessage, type Command, type Publish } from './core'
+import { inspect, instagram, labels, Verification, type Visible } from './instagram'
+import { inboxError, InboxFailure, validateInbox, waitForInbox, type InboxError } from './inboxConnection'
+import { ensure, hash, iso, type Command, type Publish } from './core'
 import { operate } from './actions'
 
 const folders: InboxFolder[] = ['primary', 'general', 'requests']
@@ -44,6 +46,7 @@ export class Agent {
     private confirm: (conv: Conversation, order: NonNullable<Command['order']>) => Promise<void>,
     private incoming: (c: Conversation, key: string) => void,
     private localBrowser?: LocalBrowser,
+    private log?: (code: string) => void,
   ) {
     this.queue = new CommandQueue(store)
     for (const f of folders) this.status(f, 'disconnected', 'Chưa mở Chrome.')
@@ -71,19 +74,24 @@ export class Agent {
   get busy() {
     return this.commanding || this.starting
   }
-  private status(source: InboxFolder, status: AgentSourceState['status'], message: string) {
+  private status(source: InboxFolder, status: AgentSourceState['status'], message: string, errorCode?: InboxError) {
     const old = this.states.get(source)
     if (old?.status === status && old.message === message) return
-    this.states.set(source, { source, status, message, updatedAt: iso() })
+    this.states.set(source, { source, status, message, errorCode, updatedAt: iso() })
+    if (errorCode) this.log?.(source + '_' + errorCode)
     if (status !== 'connected') {
       this.rows.delete(source)
       this.messages.delete(source)
     }
     this.publish('browser.status.changed')
   }
-  private halt(error: Verification) {
+  private fail(source: InboxFolder, code: InboxError) {
+    const status = code === 'IG_LOGIN_REQUIRED' ? 'login_required' : code === 'IG_TAB_LOST' ? 'lost' : 'error'
+    this.status(source, status, '[' + code + '] ' + new InboxFailure(code).message, code)
+  }
+  private halt() {
     this.paused = true
-    for (const f of folders) this.status(f, 'login_required', error.message)
+    for (const f of folders) this.fail(f, 'IG_LOGIN_REQUIRED')
   }
   private async read(f: InboxFolder) {
     ensure(!this.paused && !this.closing)
@@ -93,7 +101,7 @@ export class Agent {
       return await inspect(page, this.origin)
     } catch (e) {
       if (e instanceof Verification) {
-        this.halt(e)
+        this.halt()
         await page.bringToFront().catch(() => {})
       }
       throw e
@@ -102,14 +110,16 @@ export class Agent {
   private apply(f: InboxFolder, state: Visible) {
     ensure(!this.paused && !this.closing)
     const account = this.account()
-    ensure(account && state.account === account, 'Xác nhận tên tài khoản shop trong Cài đặt và kiểm tra Chrome.')
-    ensure(state.recognized && state.folder === f, 'Không nhận diện được hộp thư. Kiểm tra tab trong Chrome.')
+    const issue = validateInbox(state, account, f)
+    if (issue) throw new InboxFailure(issue)
     if (!this.store.read('verified-account', false)) this.store.write('verified-account', true)
     const prior = this.rows.get(f)
     const byId = new Map(prior?.map((c) => [c.id, c]))
     const messages = state.messages
     const latest = messages.at(-1)
     const next = state.rows.map((row) => {
+      // Ephemeral preview keys must not become durable identity or trigger reminders.
+      if (row.readOnly) return row
       const active = state.thread === row.id && row.displayName === state.title
       const old = byId.get(row.id)
       const id = 'seen:' + hash([account, row.id])
@@ -156,7 +166,9 @@ export class Agent {
       JSON.stringify(messages) !== JSON.stringify(this.messages.get(f))
     this.rows.set(f, next)
     this.messages.set(f, messages)
-    this.status(f, 'connected', 'Đang theo dõi các hội thoại hiển thị.')
+    this.status(f, 'connected', next.some((r) => r.readOnly)
+      ? 'Đang đọc danh sách. Hội thoại thiếu mã Instagram chỉ hỗ trợ xem trước.'
+      : 'Đang theo dõi các hội thoại hiển thị.')
     if (changed) this.publish('conversation.updated')
   }
   async connect() {
@@ -167,8 +179,8 @@ export class Agent {
     this.paused = false
     this.pending = this.launch()
       .catch((e) => {
-        if (e instanceof Verification) this.halt(e)
-        else if (!this.paused) for (const f of folders) this.status(f, 'error', safeMessage(e))
+        if (e instanceof Verification) this.halt()
+        else if (!this.paused) for (const f of folders) this.fail(f, 'IG_BROWSER')
       })
       .finally(() => {
         this.starting = false
@@ -186,23 +198,14 @@ export class Agent {
   private async launch() {
     for (const f of folders) this.status(f, 'connecting', 'Đang kiểm tra Chrome.')
     if (!this.context) {
-      const context =
-        this.localBrowser?.context ??
-        (await chromium.launchPersistentContext(this.profile, {
-          channel: 'chrome',
-          args: ['--profile-directory=Default'],
-          headless: false,
-          viewport: null,
-          acceptDownloads: false,
-          timeout: 20000,
-        }))
+      const context = this.localBrowser?.context ?? (await launchAgentBrowser(this.profile))
       context.setDefaultTimeout(2500)
       this.context = context
       context.once('close', () => {
         if (this.context !== context) return
         this.context = undefined
         this.pages.clear()
-        for (const f of folders) this.status(f, 'lost', 'Chrome đã đóng. Kết nối lại trong Cài đặt.')
+        for (const f of folders) this.fail(f, 'IG_TAB_LOST')
       })
     }
     for (const f of folders) {
@@ -218,7 +221,7 @@ export class Agent {
             ) ?? (await this.context.newPage())
         this.pages.set(f, page)
         page.on('close', () => {
-          if (!this.closing) this.status(f, 'lost', 'Tab đã đóng. Nhấn Kết nối lại.')
+          if (!this.closing) this.fail(f, 'IG_TAB_LOST')
         })
         page.on('domcontentloaded', () => {
           this.dirty = true
@@ -239,26 +242,25 @@ export class Agent {
           waitUntil: 'domcontentloaded',
           timeout: 12000,
         })
-        await this.read(f)
-        if (f !== 'requests') {
-          const tab = button(page, labels[f])
-          await tab.waitFor({ timeout: 5000 })
-          const current = await this.read(f)
-          if (current.folder !== f && current.account && current.account === this.account()) await tab.click()
-        }
-        await page.waitForTimeout(400)
-        this.apply(f, await this.read(f))
+        const state = await waitForInbox(() => this.read(f), this.account(), f, async () => {
+          if (f === 'requests') return
+          // Only change the active list tab. Never click a conversation or its menu.
+          const tab = page.getByRole('tab', { name: labels[f] })
+          if (await tab.count() !== 1) throw new InboxFailure('IG_FOLDER_SELECTOR')
+          await tab.click()
+        })
+        this.apply(f, state)
         await this.observe(page)
       } catch (e) {
         if (this.paused) throw e
-        this.status(f, 'error', safeMessage(e))
+        this.fail(f, inboxError(e))
       }
     }
   }
   private observe(page: Page) {
     return page.evaluate(() => {
       const w = window as unknown as Window & { flowerChanged: () => void; flowerObserver?: MutationObserver }
-      const root = document
+      const root = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ?? document
         .querySelector('a[href*="/direct/t/"]')
         ?.closest('[role=list],nav,aside,[role=navigation]')
       if (!root) return
@@ -288,14 +290,14 @@ export class Agent {
       const page = this.pages.get(f)
       if (!page || page.isClosed()) continue
       if (!page.url().startsWith(this.origin + '/')) {
-        this.status(f, 'lost', 'Tab không ở Instagram.')
+        this.fail(f, 'IG_TAB_LOST')
         continue
       }
       try {
         this.apply(f, await this.read(f))
         if (this.count % 6 === 0) await this.observe(page)
       } catch (e) {
-        if (!this.paused) this.status(f, 'error', safeMessage(e))
+        if (!this.paused) this.fail(f, inboxError(e))
       }
     }
   }
@@ -310,7 +312,7 @@ export class Agent {
         )
         const page = this.pages.get(c.source)
         ensure(
-          conv && page && !this.starting && this.states.get(c.source)?.status === 'connected',
+          conv && !conv.readOnly && page && !this.starting && this.states.get(c.source)?.status === 'connected',
           'Hội thoại không còn sẵn sàng.',
         )
         for (const f of folders) {
@@ -320,7 +322,7 @@ export class Agent {
         if (c.action === 'send') this.publish('message.send.started', { key: c.key })
         const result = await operate(
           c,
-          this.account(),
+          this.account().toLowerCase(),
           page,
           (f) => this.read(f),
           guard,

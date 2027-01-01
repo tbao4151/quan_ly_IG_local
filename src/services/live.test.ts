@@ -17,6 +17,27 @@ it('rejects edits before a live snapshot and keeps stale mock data out of produc
   expect(await service.orders.listOrders()).toEqual([])
   await expect(service.settings.save(service.settings.load())).rejects.toThrow()
 })
+it('keeps a preview local and rejects actions without posting a command', async () => {
+  const service = createLiveServices()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  try {
+    const id = 'view:fixture'
+    // This test owns its in-memory snapshot.
+    const rows = await service.inbox.listConversations()
+    rows.push({
+      id, displayName: 'Test', folder: 'primary', unread: true, readOnly: true,
+      lastMessageAt: '', lastMessageTimeLabel: '1h', lastMessagePreview: 'Hello',
+      lastMessageDirection: 'incoming', instagramUrl: '',
+    })
+    await expect(service.inbox.getMessages(id)).resolves.toEqual([])
+    await expect(service.inbox.markAsUnread(id)).rejects.toThrow('xem trước')
+    await expect(service.inbox.sendMessage(id, { text: 'Test' })).rejects.toThrow('xem trước')
+    expect(fetch).not.toHaveBeenCalled()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
 it('never sends text to cloud voices or uses an implicit speech fallback', async () => {
   const speak = vi.fn()
   vi.stubGlobal('speechSynthesis', {

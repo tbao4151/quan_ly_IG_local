@@ -136,8 +136,10 @@ export function OrderInfoPanel({
               </div>
               <p className="mt-1 leading-relaxed">
                 Có <strong>{view.match.candidates.length}</strong> đơn trên Google Sheets trùng tên
-                khách <strong>&ldquo;{view.conversation.displayName}&rdquo;</strong> (cột H). Chọn
-                đúng đơn tương ứng với hội thoại này:
+                khách <strong>&ldquo;{view.conversation.displayName}&rdquo;</strong> (cột H).{' '}
+                {view.conversation.readOnly
+                  ? 'Cần mã hội thoại để lưu liên kết đơn.'
+                  : 'Chọn đúng đơn tương ứng với hội thoại này:'}
               </p>
             </div>
 
@@ -165,6 +167,7 @@ export function OrderInfoPanel({
                     variant="primary"
                     size="sm"
                     className="mt-2 w-full"
+                    disabled={view.conversation.readOnly}
                     onClick={() => {
                       onSelectManualOrder(cand.id)
                       toast.success('Đã liên kết đơn hàng đã chọn với hội thoại.')
@@ -307,7 +310,7 @@ function MatchedOrderDetails({
       )}
 
       {/* Prominent Deposit Confirmation CTA when in Chính + deposit > 0 */}
-      {view.canConfirmDeposit && (
+      {view.canConfirmDeposit && !view.conversation.readOnly && (
         <div className="rounded-md border border-emerald-300 bg-emerald-50/85 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/50">
           <div className="text-xs font-medium text-emerald-900 dark:text-emerald-200">
             Đơn hợp lệ đã có cọc <strong>{formatVnd(order.deposit)}</strong> trên Sheets.

@@ -214,7 +214,7 @@ export function ConversationListPanel({
                               : 'text-slate-400 dark:text-slate-500',
                           )}
                         >
-                          {conv.lastMessageAt ? formatListTime(conv.lastMessageAt, now) : '—'}
+                          {conv.lastMessageAt ? formatListTime(conv.lastMessageAt, now) : conv.lastMessageTimeLabel || '—'}
                         </span>
                       </div>
 

@@ -20,6 +20,8 @@ export class Verification extends SafeError {
 }
 export interface Visible {
   account: string
+  accountConflict?: boolean
+  loading?: boolean
   folder?: InboxFolder
   rows: Conversation[]
   thread?: string
@@ -46,20 +48,41 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         ),
       )
     if (blocked) return { account: '', rows: [], messages: [], blocked, recognized: false }
-    const profile = list(document, 'a[href]').filter(
-      (el) =>
-        /^(Profile|Trang cá nhân|Hồ sơ)$/i.test(label(el)) ||
-        el.querySelector('img[alt="Profile"],img[alt="Trang cá nhân"]'),
-    )
-    const account =
-      profile.length === 1 ? profile[0].getAttribute('href')?.match(/^\/([\w.]{1,30})\/?$/)?.[1] || '' : ''
-    const selected = list(document, '[aria-selected=true],[aria-current=page],[aria-pressed=true],h1,h2').map(
-      label,
-    )
+    const navigation = list(document, 'main [role=navigation], [role=main] [role=navigation]')
+    const inbox = navigation.find((el) => el.querySelector('[role=tablist], [role=button] abbr')) ??
+      (navigation.length === 1 ? navigation[0] : undefined)
+    const handles = new Set<string>()
+    const handle = (s: string) => s.trim().match(/^@?([\w.]{1,30})$/)?.[1]?.toLowerCase()
+    for (const anchor of list(document, 'a[href]')) {
+      // In collapsed navigation, the Profile caption has textContent but no innerText.
+      if (anchor.closest('[role=log], [role=row], [role=listitem], [role=button], header')) continue
+      const profile = /^(Profile|Trang cá nhân|Hồ sơ)$/i
+      if (![label(anchor), anchor.textContent?.trim(), anchor.querySelector('img')?.alt].some(
+        (s) => s && profile.test(s),
+      )) continue
+      const href = new URL(anchor.getAttribute('href')!, location.href)
+      const name = href.pathname.match(/^\/([\w.]{1,30})\/?$/)?.[1]
+      if (href.origin === expected && name && !href.search && !href.hash) handles.add(name.toLowerCase())
+    }
+    if (inbox?.querySelector('[role=tablist]')) {
+      for (const title of list(inbox, '[role=button] h2, [role=button] [role=heading]')) {
+        if (title.closest('[role=button]')?.querySelector('abbr,span[title]')) continue
+        const name = handle(title.innerText)
+        if (name) handles.add(name)
+      }
+    }
+    const account = handles.size === 1 ? [...handles][0] : ''
+    const selected = list(inbox ?? document, '[role=tab][aria-selected=true], [role=tab][aria-current=page]')
+      .map((el) => label(el).replace(/\s*\(\d+\+?\)$/, ''))
+    const requests = /^(Message requests|Requests|Tin nhắn (đang )?chờ|Yêu cầu nhắn tin)$/i
+    if (/^\/direct\/requests\/?$/.test(location.pathname) &&
+        list(document, 'h1,h2,[role=heading]').some((el) => requests.test(label(el)))) {
+      selected.push('Requests')
+    }
     const matches = [
       ['primary', /^(Primary|Chính)$/i],
       ['general', /^(General|Chung)$/i],
-      ['requests', /^(Message requests|Requests|Tin nhắn (đang )?chờ)$/i],
+      ['requests', requests],
     ] as const
     const active = matches.filter(([, pattern]) => selected.some((s) => pattern.test(s)))
     const folder = active.length === 1 ? active[0][0] : undefined
@@ -101,6 +124,47 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         lastMessagePreview: preview,
         lastMessageDirection: outgoing ? 'outgoing' : unread && preview ? 'incoming' : 'unknown',
         instagramUrl: link.href,
+      })
+    }
+    // Direct also renders virtualized buttons with no href or public thread ID.
+    // These keys are local to a DOM row. They can never pass the numeric command schema.
+    const buttons = inbox ? list(inbox, '[role=button]').filter((el) =>
+      !el.closest('a[href]') && !!el.querySelector('abbr, span[title]'),
+    ).slice(0, 100) : []
+    const view = window as Window & { flowerRows?: WeakMap<Element, { name: string; id: string }> }
+    for (const row of buttons) {
+      const title = list(row, 'span[title]')
+      const name = title[0]?.title?.trim()
+      const stamp = list(row, 'abbr')
+      if (!folder || !name || name.length > 180 || title.length !== 1 || stamp.length !== 1) continue
+      const at = stamp[0]
+      const timeLabel = at.innerText.trim().slice(0, 32)
+      const preview = list(row, 'span[dir]').find((el) =>
+        !el.contains(title[0]) && !el.contains(at) && !at.contains(el) &&
+        !!(title[0].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        !!(el.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING),
+      )?.innerText.trim().slice(0, 280) ?? ''
+      const unread = list(row, '[aria-label],div').some((el) =>
+        /^(Unread|Chưa đọc)$/i.test(label(el)) &&
+        !!(at.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
+      )
+      view.flowerRows ??= new WeakMap()
+      let key = view.flowerRows.get(row)
+      if (!key || key.name !== name) {
+        key = { name, id: 'view:' + crypto.randomUUID() }
+        view.flowerRows.set(row, key)
+      }
+      rows.push({
+        id: key.id,
+        displayName: name,
+        folder,
+        unread,
+        lastMessageAt: time(row),
+        lastMessageTimeLabel: timeLabel,
+        lastMessagePreview: preview,
+        lastMessageDirection: /^(You|Bạn):\s/i.test(preview) ? 'outgoing' : unread && preview ? 'incoming' : 'unknown',
+        instagramUrl: '',
+        readOnly: true,
       })
     }
     const messages: Message[] = []
@@ -147,6 +211,8 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
     )
     return {
       account,
+      accountConflict: handles.size > 1,
+      loading: document.readyState === 'loading' || !!list(inbox ?? document, '[role=progressbar],[aria-busy=true]').length,
       folder,
       rows,
       thread,
@@ -158,7 +224,7 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         !!account &&
         location.pathname.startsWith('/direct/') &&
         (rows.length > 0 || empty) &&
-        rows.length === anchors.length &&
+        rows.length === anchors.length + buttons.length &&
         new Set(rows.map((r) => r.id)).size === rows.length,
     }
   }, origin)
@@ -175,7 +241,7 @@ export function button(page: Page, name: RegExp) {
 export function checkTarget(data: Visible, account: string, c: Command, open = true) {
   ensure(
     data.recognized &&
-      data.account === account &&
+      data.account === account.toLowerCase() &&
       data.folder === c.source &&
       data.rows.some((r) => r.id === c.id && r.displayName === c.name) &&
       (!open || (data.thread === c.id && data.title === c.name)),

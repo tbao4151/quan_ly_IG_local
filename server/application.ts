@@ -53,6 +53,7 @@ export function application(options: {
     (conv, order) => sheets.confirm(conv, order),
     (conv, key) => reminders.incoming(conv, key, sheets.orders, links),
     options.localBrowser,
+    log,
   )
   const timers: NodeJS.Timeout[] = []
   const snapshot = () => ({

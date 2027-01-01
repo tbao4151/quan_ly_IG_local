@@ -136,6 +136,28 @@ test('live transport to three local DOM fixtures, explicit open, new message, qu
     await service.agent.connect()
     expect(context.pages()).toHaveLength(3)
     expect(service.snapshot().items).toHaveLength(1)
+
+    // An ID-less preview is readable, but selecting it must never open Direct.
+    let commands = 0
+    page.on('request', (req) => {
+      if (req.url().endsWith('/command')) commands++
+    })
+    await context.pages()[0].evaluate(() => {
+      document.body.innerHTML = `<main><div role="navigation">
+        <div role="button"><h2>shop</h2></div>
+        <div role="tablist"><div role="tab" aria-selected="true">Chính</div></div>
+        <div role="button"><span dir="auto"><span title="Mai Anh">Mai Anh</span></span>
+        <span dir="auto">Xin chào</span><abbr>5m</abbr><div>Chưa đọc</div></div>
+      </div></main>`
+    })
+    const preview = page.locator('[data-testid^="conv-item-view:"]')
+    await expect(preview).toContainText('Xin chào', { timeout: 9000 })
+    await expect(preview).toContainText('5m')
+    await preview.click()
+    await expect(page.getByText('Chỉ xem trước hội thoại')).toBeVisible()
+    await expect(preview).toHaveAttribute('data-unread', 'true')
+    await expect(composer).toHaveCount(0)
+    expect(commands).toBe(0)
   } finally {
     await service.stop()
     await context.close()

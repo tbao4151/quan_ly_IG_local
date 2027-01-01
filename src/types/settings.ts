@@ -56,6 +56,7 @@ export type AgentConnectionStatus =
 export interface AgentSourceState {
   source: InboxFolder
   status: AgentConnectionStatus
+  errorCode?: string
   message?: string
   updatedAt: string
 }

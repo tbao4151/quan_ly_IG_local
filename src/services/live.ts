@@ -175,6 +175,7 @@ export function createLiveServices(): AppServices {
   ) {
     const c = state.agent.conversations.find((row) => row.id === id)
     if (!c) throw new Error('Hội thoại không còn hiển thị.')
+    if (c.readOnly) throw new Error('Instagram chỉ hiển thị bản xem trước. Hãy thao tác trực tiếp trong Chrome Agent.')
     const key = crypto.randomUUID()
     if (action === 'send') sendingKey = key
     try {
@@ -260,7 +261,10 @@ export function createLiveServices(): AppServices {
     },
     inbox: {
       listConversations: async () => state.agent.conversations,
-      getMessages: async (id) => (await command(id, 'open')).messages,
+      getMessages: async (id) => {
+        if (state.agent.conversations.find((c) => c.id === id)?.readOnly) return []
+        return (await command(id, 'open')).messages
+      },
       markAsRead: async (id) => (await command(id, 'open')).conversation,
       markAsUnread: async (id) => (await command(id, 'unread')).conversation,
       acceptRequest: async (id) => (await command(id, 'accept')).conversation,

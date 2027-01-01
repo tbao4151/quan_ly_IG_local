@@ -8,4 +8,10 @@
 - Không tạo log nội dung chat, Note, URL shop hoặc lỗi thô trả về từ Google. Chromium có thể lưu dữ liệu duyệt web trong hai profile. Nếu cho đọc nội dung tin, người ở gần có thể nghe. Mặc định tắt tùy chọn này.
 - Lịch sử Git frontend có URL của bảng và triển khai Apps Script trong cấu hình, tài liệu và env mẫu. URL không phải khóa Google. Rà soát chia sẻ, quyền chạy Web App và cấp lại deployment nếu đường dẫn từng được dùng như bí mật. Không sửa lịch sử Git. Quét mẫu không đảm bảo phát hiện mọi bí mật.
 
+## Sandbox của Chrome Agent
+
+`server/agentBrowser.ts` khởi động persistent context với `chromiumSandbox: true` và `ignoreDefaultArgs: true`. Danh sách cờ được chỉ định tường minh gồm hồ sơ riêng, pipe cục bộ, nhận diện tự động hóa và hai tùy chọn bỏ qua thiết lập lần đầu. Giữ các bảo vệ mặc định của Chrome. Không hạ cấp khi trình duyệt không khởi động được. Không mở cổng gỡ lỗi TCP.
+
+Khi kiểm tra trên Windows, xác định đúng tiến trình dùng thư mục browser-profile, rà cả tiến trình con để loại trừ `--no-sandbox`. Xem trạng thái renderer tại `chrome://sandbox` trong cửa sổ Agent. Kiểm tra lại sau khi nâng Playwright hoặc Chrome. Không lưu command line đầy đủ hoặc nội dung trang vào log.
+
 Xem [mô hình đe dọa](THREAT_MODEL.md) và [vận hành](OPERATIONS.md).

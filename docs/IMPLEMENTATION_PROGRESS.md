@@ -30,6 +30,13 @@ Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do ng
 - Agent dùng tiến trình khác với `browser-profile\Default`. Trước và sau khi khởi động lại, trang Instagram có các nhãn Messages và Message requests. CRM chưa có username của shop nên ba nguồn báo lỗi đối chiếu. Cần chủ shop xác nhận username trong Cài đặt và kết nối lại. Chưa thử gửi tin, thay đổi hội thoại hoặc ghi dữ liệu thật.
 - Typecheck, lint, 51 Vitest (7 ca cấu hình mới), build và 8 Playwright E2E qua trên Windows. Kiểm tra npm audit cho dependency production ghi nhận 0 lỗ hổng.
 
+## Sửa kết nối Instagram sau khi đăng nhập
+
+- Đã xác nhận username được lưu đúng và truyền từ CRM tới backend. DOM thật có nhãn Profile ẩn, tiêu đề tài khoản trong vùng điều hướng, Requests có tiêu đề riêng và danh sách dùng nút thay cho liên kết trong fixture cũ. Chờ danh sách ổn định, đối chiếu tài khoản và thẻ đã chọn, phân biệt lỗi bằng mã IG_*. Xem [bảng chẩn đoán](CHROME_AGENT_SETUP.md).
+- Đã thay cờ mặc định của Playwright bằng danh sách tường minh, bật sandbox và giữ profile cũ. Xác minh sau khởi động lại trên Windows, Agent có 3/3 nguồn connected, không có cờ tắt sandbox. Chrome cá nhân vẫn chạy. Không có thay đổi trong tích hợp Sheets.
+- Kiểm tra trực tiếp 5 dòng Chính, 5 Chung, 1 Chờ chưa đọc. CRM khớp 11/11 dòng về tên, preview, thời gian tương đối và trạng thái đọc. Đối chiếu 126 đơn cho 3 khớp, 1 mơ hồ và 7 không khớp. Không ghi dữ liệu thật. Typecheck, lint, build, 61 Vitest, 8 E2E qua. npm audit không có cảnh báo. Xem [báo cáo](TEST_REPORT.md).
+- Dòng thiếu mã hội thoại chỉ có thể xem trước và đối chiếu tên. Không tạo mã Instagram giả hoặc dùng tên để gửi tin. Chưa thử thao tác trong hội thoại thật. Chỉ xem xét mở một hội thoại thử sau khi chủ shop đồng ý vì thao tác đó có thể đánh dấu đã xem.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

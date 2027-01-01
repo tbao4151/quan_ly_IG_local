@@ -7,14 +7,21 @@ Ngày 01/01/2027, Windows, Node 24.15.0, npm 11.12.1, Chrome cài trên máy. B�
 | Phép thử | Kết quả | Phạm vi |
 |---|---|---|
 | npm run typecheck, npm run lint, npm run build | Qua | TypeScript strict, ESLint, dist và dist-ssr |
-| npm run test | 44/44 | 8 domain, 4 workflow frontend, 3 service client, 3 HTTP và hàng đợi, 14 Sheets, 10 Chrome DOM, 2 API và nhắc |
+| npm run test | 61/61 | Gồm 7 ca cấu hình Chrome, 19 ca Instagram và trình duyệt, 4 ca service client và các kiểm thử nghiệp vụ, HTTP, Sheets và nhắc việc |
 | npm run test:e2e | 8/8 | 6 bài frontend cũ và 2 bài qua bản production trên loopback |
 | npm audit và npm audit --omit=dev | 0 cảnh báo | Không có kết luận an toàn tuyệt đối. npm báo node-domexception cũ qua phụ thuộc gián tiếp |
 | GitHub Actions | [Qua ở 1ff68c6](https://github.com/tbao4151/quan_ly_IG_local/actions/runs/53125308754) | Ubuntu Node 24, Chromium, không dùng tài khoản thật |
 | Windows | Qua các lệnh đã thử | run.bat, chạy lại cùng PID, --check, --stop, --dev. Chrome App Mode và Agent tách profile. DPAPI mã hóa và giải mã đúng chuỗi thử |
 | Speech | Nhận end trong cửa sổ thu nhỏ | Microsoft An local trên Chrome Windows. Chưa xác nhận âm lượng hoặc độ rõ qua loa |
-| Instagram thật | Dừng ở login_required | Cần đăng nhập và kiểm tra khả năng tài khoản |
+| Instagram thật | 3/3 nguồn đã kết nối | Đọc danh sách sau đăng nhập, đối chiếu trên CRM. Không mở hội thoại, gửi tin hoặc đổi trạng thái |
 | Google thật | Đọc thành công | DPAPI, xác thực, tiêu đề dạng ngắn, mã duy nhất, ngày nhận, giá trị R, vùng gộp A, validation B/D và trạng thái đã kết nối trên UI. Không ghi bảng thật |
+
+## Kiểm tra sau đăng nhập trên Windows
+
+- Chạy lại với thư mục Agent cũ. Tên tài khoản trong giao diện, snapshot backend và DOM khớp. Không cần đăng nhập lại. Đối chiếu 11 dòng đang hiển thị từ ba nguồn với DOM, sau đó kiểm tra lại 11 dòng từ snapshot trên giao diện CRM. Kiểm tra tên, preview, nhãn thời gian, dấu chưa đọc và phân nhóm. Dữ liệu thật chỉ dùng cục bộ khi kiểm tra.
+- CRM có 3 trường hợp khớp đơn, 1 trường hợp mơ hồ, 7 trường hợp không khớp. Không chọn đơn thay người dùng. Đây là ảnh chụp số lượng tại thời điểm thử, không đại diện cho toàn bộ lịch sử.
+- Kiểm tra command line trong Windows, không thấy cờ tắt sandbox trong cây tiến trình Agent đã kiểm tra. Trang chrome://sandbox trên Chrome chạy bằng cùng hàm khởi động cho thấy 12/12 renderer được kiểm tra có Lockdown và Untrusted.
+- Fixture mô phỏng nhãn Profile thu gọn, tiêu đề shop, tab tiếng Anh và tiếng Việt, trang Requests, hàng không có liên kết, đổi tài khoản, nội dung tải chậm, chuyển thẻ còn dữ liệu cũ. E2E xác nhận chọn bản xem trước không phát lệnh mở hội thoại.
 
 ## Bằng chứng theo luồng
 

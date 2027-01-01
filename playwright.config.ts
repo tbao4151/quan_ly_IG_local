@@ -28,6 +28,7 @@ export default defineConfig({
   timeout: 30_000,
   use: {
     baseURL,
+    launchOptions: { chromiumSandbox: true },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     locale: 'vi-VN',

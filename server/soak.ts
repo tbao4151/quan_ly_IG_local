@@ -14,7 +14,7 @@ const queue = new CommandQueue(storage)
 const port = 5289
 const { app, clients, publish } = localHttp(port, 'dist', randomUUID(), () => {})
 await app.listen({ port, host: '127.0.0.1' })
-const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'chrome' : undefined })
+const browser = await chromium.launch({ chromiumSandbox: true, channel: process.platform === 'win32' ? 'chrome' : undefined })
 try {
   const context = await browser.newContext()
   const pages = await Promise.all([1, 2, 3].map(() => context.newPage()))
