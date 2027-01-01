@@ -39,7 +39,10 @@ beforeAll(async () => {
   const addr = server.address()
   if (!addr || typeof addr === 'string') throw Error()
   origin = 'http://127.0.0.1:' + addr.port
-  browser = await chromium.launch({ chromiumSandbox: true, channel: process.platform === 'win32' ? 'chrome' : undefined })
+  browser = await chromium.launch({
+    chromiumSandbox: true,
+    channel: process.env.PW_CHANNEL ?? (process.platform === 'win32' ? 'chrome' : undefined),
+  })
   page = await browser.newPage()
   page.setDefaultTimeout(2000)
 }, 20000)

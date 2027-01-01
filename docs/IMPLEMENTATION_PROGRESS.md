@@ -99,6 +99,12 @@ Máy thật 125%, khởi động 2,59 giây đến khi launcher trả về, tái
 
 Lượt cuối Instagram thật 26/6/1, 18 dòng đã lưu, 33 có preview và giờ, 2 chưa đọc. Không trùng cặp tên và preview. Có 16 tên khớp H, 2 tên nhiều dòng. Đồng bộ Sheets thật từ UI 1.450 ms, 127 đơn, 2/2 đơn hôm nay. Không tự mở thread, gửi tin, đổi trạng thái, chuyển khách hoặc ghi Sheets. Kiểm tra cuối qua typecheck, lint, 75 Vitest, build, 9 E2E (29,9 giây), audit 0. Xem TEST_REPORT.md và PERFORMANCE_REPORT.md. Còn cần hội thoại thử được chỉ định và quyền riêng cho hành động có tác động thật.
 
+### Kiểm tra CI sau 208b940
+
+Đã truy cập được trạng thái GitHub Actions. Lượt 53169097685 và các lượt trước thất bại ở server/instagram.test.ts khi Chromium headless shell trên Ubuntu báo không có sandbox khả dụng. Không bỏ sandbox hoặc chỉnh chính sách máy. Cố định runner Ubuntu 24.04, dùng Google Chrome có sẵn và cùng PW_CHANNEL cho Vitest và Playwright, chỉ yêu cầu quyền đọc repository. Xem kết quả ở tab Actions theo commit.
+
+Windows với PW_CHANNEL=chrome qua typecheck, lint, 75 Vitest, build, 9 E2E (28,4 giây), audit 0.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
