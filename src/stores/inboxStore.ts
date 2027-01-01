@@ -1,0 +1,215 @@
+import { create } from 'zustand'
+import type {
+  Conversation,
+  FolderTab,
+  InboxEvent,
+  Message,
+  OutgoingMessageInput,
+  PriorityFilter,
+} from '@/types'
+import { getServices } from '@/services/registry'
+
+export interface InboxState {
+  conversations: Conversation[]
+  messagesByConversation: Record<string, Message[]>
+  selectedConversationId: string | null
+  folderTab: FolderTab
+  priorityFilter: PriorityFilter | null
+  searchQuery: string
+  loadingConversations: boolean
+  loadingMessagesId: string | null
+  sendingMessage: boolean
+  movingConversationId: string | null
+  error: string | null
+  loadConversations: () => Promise<void>
+  selectConversation: (id: string | null, options?: { markRead?: boolean }) => Promise<void>
+  loadMessages: (conversationId: string) => Promise<void>
+  sendMessage: (conversationId: string, input: OutgoingMessageInput) => Promise<Message>
+  markAsUnread: (conversationId: string) => Promise<Conversation>
+  acceptRequest: (conversationId: string) => Promise<Conversation>
+  moveToGeneral: (conversationId: string) => Promise<Conversation>
+  moveToPrimary: (conversationId: string) => Promise<Conversation>
+  setFolderTab: (tab: FolderTab) => void
+  togglePriorityFilter: (filter: PriorityFilter) => void
+  clearPriorityFilter: () => void
+  setSearchQuery: (query: string) => void
+  applyEvent: (event: InboxEvent) => void
+}
+
+function replaceConversation(list: Conversation[], updated: Conversation): Conversation[] {
+  const exists = list.some((c) => c.id === updated.id)
+  return exists ? list.map((c) => (c.id === updated.id ? updated : c)) : [updated, ...list]
+}
+
+export const useInboxStore = create<InboxState>((set, get) => ({
+  conversations: [],
+  messagesByConversation: {},
+  selectedConversationId: null,
+  folderTab: 'all',
+  priorityFilter: null,
+  searchQuery: '',
+  loadingConversations: false,
+  loadingMessagesId: null,
+  sendingMessage: false,
+  movingConversationId: null,
+  error: null,
+
+  loadConversations: async () => {
+    set({ loadingConversations: true, error: null })
+    try {
+      const conversations = await getServices().inbox.listConversations()
+      const sorted = [...conversations].sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt))
+      const currentSelected = get().selectedConversationId
+      const nextSelected =
+        currentSelected && sorted.some((c) => c.id === currentSelected)
+          ? currentSelected
+          : sorted[0]?.id ?? null
+      set({
+        conversations: sorted,
+        selectedConversationId: nextSelected,
+        loadingConversations: false,
+      })
+      if (nextSelected && !get().messagesByConversation[nextSelected]) {
+        await get().loadMessages(nextSelected)
+      }
+    } catch (err) {
+      set({
+        loadingConversations: false,
+        error: err instanceof Error ? err.message : 'Không tải được danh sách hội thoại.',
+      })
+    }
+  },
+
+  selectConversation: async (id, options) => {
+    set({ selectedConversationId: id })
+    if (!id) return
+    const markRead = options?.markRead ?? true
+    const conv = get().conversations.find((c) => c.id === id)
+    await Promise.all([
+      get().messagesByConversation[id] ? Promise.resolve() : get().loadMessages(id),
+      markRead && conv?.unread
+        ? getServices()
+            .inbox.markAsRead(id)
+            .then((updated) => {
+              set((s) => ({ conversations: replaceConversation(s.conversations, updated) }))
+            })
+        : Promise.resolve(),
+    ])
+  },
+
+  loadMessages: async (conversationId) => {
+    set({ loadingMessagesId: conversationId })
+    try {
+      const msgs = await getServices().inbox.getMessages(conversationId)
+      set((s) => ({
+        messagesByConversation: { ...s.messagesByConversation, [conversationId]: msgs },
+        loadingMessagesId: s.loadingMessagesId === conversationId ? null : s.loadingMessagesId,
+      }))
+    } catch (err) {
+      set((s) => ({
+        loadingMessagesId: s.loadingMessagesId === conversationId ? null : s.loadingMessagesId,
+        error: err instanceof Error ? err.message : 'Không tải được nội dung hội thoại.',
+      }))
+    }
+  },
+
+  sendMessage: async (conversationId, input) => {
+    set({ sendingMessage: true })
+    try {
+      const message = await getServices().inbox.sendMessage(conversationId, input)
+      const conversations = await getServices().inbox.listConversations()
+      set((s) => ({
+        sendingMessage: false,
+        conversations,
+        messagesByConversation: {
+          ...s.messagesByConversation,
+          [conversationId]: [...(s.messagesByConversation[conversationId] ?? []), message],
+        },
+      }))
+      return message
+    } catch (err) {
+      set({ sendingMessage: false })
+      throw err
+    }
+  },
+
+  markAsUnread: async (conversationId) => {
+    const updated = await getServices().inbox.markAsUnread(conversationId)
+    set((s) => ({ conversations: replaceConversation(s.conversations, updated) }))
+    return updated
+  },
+
+  acceptRequest: async (conversationId) => {
+    set({ movingConversationId: conversationId })
+    try {
+      const updated = await getServices().inbox.acceptRequest(conversationId)
+      set((s) => ({
+        conversations: replaceConversation(s.conversations, updated),
+        movingConversationId: null,
+        folderTab: s.folderTab === 'requests' ? 'primary' : s.folderTab,
+      }))
+      return updated
+    } catch (err) {
+      set({ movingConversationId: null })
+      throw err
+    }
+  },
+
+  moveToGeneral: async (conversationId) => {
+    set({ movingConversationId: conversationId })
+    try {
+      const updated = await getServices().inbox.moveToGeneral(conversationId)
+      set((s) => ({
+        conversations: replaceConversation(s.conversations, updated),
+        movingConversationId: null,
+      }))
+      return updated
+    } catch (err) {
+      set({ movingConversationId: null })
+      throw err
+    }
+  },
+
+  moveToPrimary: async (conversationId) => {
+    set({ movingConversationId: conversationId })
+    try {
+      const updated = await getServices().inbox.moveToPrimary(conversationId)
+      set((s) => ({
+        conversations: replaceConversation(s.conversations, updated),
+        movingConversationId: null,
+      }))
+      return updated
+    } catch (err) {
+      set({ movingConversationId: null })
+      throw err
+    }
+  },
+
+  setFolderTab: (folderTab) => set({ folderTab }),
+  togglePriorityFilter: (filter) =>
+    set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
+  clearPriorityFilter: () => set({ priorityFilter: null }),
+  setSearchQuery: (searchQuery) => set({ searchQuery }),
+
+  applyEvent: (event) => {
+    if (event.type === 'message.received') {
+      set((s) => {
+        const existing = s.messagesByConversation[event.conversation.id]
+        return {
+          conversations: replaceConversation(s.conversations, event.conversation),
+          messagesByConversation: existing
+            ? { ...s.messagesByConversation, [event.conversation.id]: [...existing, event.message] }
+            : s.messagesByConversation,
+        }
+      })
+    } else if (event.type === 'conversation.updated') {
+      set((s) => ({ conversations: replaceConversation(s.conversations, event.conversation) }))
+    } else if (event.type === 'conversation.seen') {
+      set((s) => ({
+        conversations: s.conversations.map((c) =>
+          c.id === event.conversationId ? { ...c, unread: false, seenAt: event.seenAt } : c,
+        ),
+      }))
+    }
+  },
+}))
