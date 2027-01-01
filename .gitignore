@@ -59,6 +59,9 @@ tmp/
 Thumbs.db
 desktop.ini
 browser-profile/
+ui-profile/
+instance.json
+google.dpapi
 *.sqlite*
 *.db*
 *.dpapi

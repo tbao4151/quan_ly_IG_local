@@ -40,7 +40,10 @@ export const COLUMN_MAP = {
   remark: 'U',
   accessoryCost: 'V',
   flowerCost: 'W',
-} as const satisfies Record<Exclude<keyof Order, 'id' | 'rowNumber' | 'version' | 'allowedStatuses' | 'canPack' | 'remainingText'>, SheetColumn>
+} as const satisfies Record<
+  Exclude<keyof Order, 'id' | 'rowNumber' | 'version' | 'allowedStatuses' | 'canPack' | 'remainingText'>,
+  SheetColumn
+>
 
 /** Expected header texts on row 2 (used by Backend to validate the sheet before syncing). */
 export const EXPECTED_HEADERS: Record<SheetColumn, string> = {
@@ -141,9 +144,21 @@ export function cellAddress(tabName: string, field: WritableField, rowNumber: nu
   return `${safeTab}!${COLUMN_MAP[field]}${rowNumber}`
 }
 
+// Verified short labels on the shop template. Match by position, especially A and J.
+const SHORT_HEADERS: Partial<Record<SheetColumn, string>> = {
+  H: 'Tên',
+  J: 'Ngày',
+  K: 'Giờ',
+  T: 'Nội dung',
+  V: 'Vốn (Phụ kiện)',
+  W: 'Vốn (Hoa)',
+}
+
 export function validateHeaders(headerRow: Partial<Record<SheetColumn, SheetCellValue>>): SheetColumn[] {
   const norm = (s: string) => s.normalize('NFC').trim().toLowerCase()
-  return (Object.keys(EXPECTED_HEADERS) as SheetColumn[]).filter(
-    (col) => norm(text(headerRow[col])) !== norm(EXPECTED_HEADERS[col]),
-  )
+  return (Object.keys(EXPECTED_HEADERS) as SheetColumn[]).filter((col) => {
+    const actual = norm(text(headerRow[col]))
+    const short = SHORT_HEADERS[col]
+    return actual !== norm(EXPECTED_HEADERS[col]) && (!short || actual !== norm(short))
+  })
 }

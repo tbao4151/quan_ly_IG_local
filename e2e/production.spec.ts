@@ -85,8 +85,15 @@ test('production build, loopback session, verified writes, stale data and reconn
     await page.getByTestId('nav-orders').click()
     const box = page.getByTestId('order-packed-code:TEST')
     await expect(box).toBeVisible()
+    const began = performance.now()
     await box.click()
     await expect(box).toHaveAttribute('aria-checked', 'true')
+    test
+      .info()
+      .annotations.push({
+        type: 'order-fixture',
+        description: JSON.stringify({ ms: performance.now() - began, reads }),
+      })
     const select = page.getByTestId('order-status-code:TEST')
     await select.click()
     await page.getByRole('option', { name: 'Đã giao' }).click()

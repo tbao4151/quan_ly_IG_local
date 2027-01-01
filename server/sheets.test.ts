@@ -53,6 +53,23 @@ function fixture() {
   const service = new Sheets({ read, write }, config, vi.fn())
   return { service, rows, sheet, read, write, b, d, row }
 }
+it('accepts the short header template only at the verified column positions', async () => {
+  const { service, rows } = fixture()
+  for (const [column, label] of Object.entries({
+    H: 'Tên',
+    J: 'Ngày',
+    K: 'Giờ',
+    T: 'Nội dung',
+    V: 'vốn (Phụ kiện)',
+    W: 'Vốn (Hoa)',
+  })) {
+    rows[0].values[column.charCodeAt(0) - 65] = formatted(label)
+  }
+  await service.sync()
+  expect(service.orders[0].customerName).toBe('Test')
+  rows[0].values[7] = formatted('Thông tin')
+  await expect(service.sync()).rejects.toThrow('cột H')
+})
 it('rechecks a unique active order and its deposit without editing the sheet', async () => {
   const { service, row, rows, write } = fixture()
   const c = {

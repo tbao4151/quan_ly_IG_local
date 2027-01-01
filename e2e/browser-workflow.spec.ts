@@ -88,8 +88,20 @@ test('live transport to three local DOM fixtures, explicit open, new message, qu
     await page.getByTestId('nav-inbox').click()
     const row = page.getByTestId('conv-item-123')
     await expect(row).toContainText('One')
+    const cpu = process.cpuUsage()
+    const began = performance.now()
     await primary.locator('nav span').evaluate((el) => (el.textContent = 'Two'))
     await expect(row).toContainText('Two', { timeout: 8000 })
+    const delta = process.cpuUsage(cpu)
+    test
+      .info()
+      .annotations.push({
+        type: 'message-fixture',
+        description: JSON.stringify({
+          ms: performance.now() - began,
+          workerCpuMs: (delta.user + delta.system) / 1000,
+        }),
+      })
     expect(service.snapshot().items).toHaveLength(1)
     expect(primary.url()).toMatch(/inbox\/$/)
     await row.click()
