@@ -1,6 +1,6 @@
 import type { Page } from 'playwright'
 import type { Conversation, Message, InboxFolder } from '@/types'
-import { ensure, SafeError, type Command } from './core'
+import { ensure, hash, SafeError, type Command } from './core'
 
 export const instagram = 'https://www.instagram.com'
 export const labels = {
@@ -24,6 +24,8 @@ export interface Visible {
   foreground?: boolean
   selectedRow?: string
   inViewport?: number
+  hints?: Record<string, string>
+  offset?: number
   account: string
   accountConflict?: boolean
   loading?: boolean
@@ -110,6 +112,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     }
     const elements = new Map<string, HTMLElement>()
     const rows: Conversation[] = []
+    const hints: Record<string, string> = {}
     const anchors = list(document, 'a[href*="/direct/t/"]').slice(0, 100)
     for (const a of anchors) {
       const link = new URL(a.getAttribute('href')!, location.href)
@@ -118,7 +121,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean)
-      const name = lines[0]
+      const name = list(a, 'span[dir] span[title]')[0]?.title || lines[0]
       if (!id || !folder || link.origin !== expected || !name || name.length > 180 || link.search || link.hash)
         continue
       elements.set(id, a)
@@ -141,11 +144,13 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     // Direct also renders virtualized buttons with no href or public thread ID.
     // These keys are local to a DOM row. They can never pass the numeric command schema.
     const buttons = inbox ? list(inbox, '[role=button]').filter((el) =>
-      !el.closest('a[href]') && !!el.querySelector('abbr, span[title]'),
+      !el.closest('a[href],[role=tablist]') && !!el.querySelector('abbr') && !!el.querySelector('span[dir] span[title]'),
     ).slice(0, 100) : []
     const view = window as Window & { flowerRows?: WeakMap<Element, { name: string; id: string }> }
     for (const row of buttons) {
-      const title = list(row, 'span[title]')
+      const title = list(row, 'span[dir] span[title]').filter(el =>
+        el.innerText.trim() === el.title.trim() && !el.closest('[role=status],[aria-live],abbr'),
+      )
       const name = title[0]?.title?.trim()
       const stamp = list(row, 'abbr')
       if (!folder || !name || name.length > 180 || title.length !== 1 || stamp.length !== 1) continue
@@ -156,6 +161,8 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         !!(title[0].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         !!(el.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING),
       )?.innerText.trim().slice(0, 280) ?? ''
+      if (!timeLabel || !preview ||
+          !(title[0].compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
       const unread = list(row, '[aria-label],div').some((el) =>
         /^(Unread|Chưa đọc)$/i.test(label(el)) &&
         !!(at.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -167,8 +174,14 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         view.flowerRows.set(row, key)
       }
       elements.set(key.id, row)
+      const picture = row.querySelector('img')?.getAttribute('src')
+      const filename = picture?.split('?')[0].match(/\/(\d{5,}_\d{5,}_\d{5,}_n)\./)?.[1]
+      // No image URL is returned, loaded by the CRM or used to authorize a click.
+      hints[key.id] = JSON.stringify(filename ? [name, filename] : [folder, name, preview, timeLabel])
+      const username = list(row, 'span[dir]').map(el => el.innerText.trim())
+        .find(text => text === name && /^@[\w.]{1,30}$/.test(text))?.slice(1)
       rows.push({
-        id: key.id,
+        id: key.id, username,
         displayName: name,
         folder,
         unread,
@@ -180,6 +193,10 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         readOnly: true,
       })
     }
+    let container = elements.values().next().value?.parentElement
+    while (container && inbox?.contains(container) && !['auto', 'scroll'].includes(getComputedStyle(container).overflowY))
+      container = container.parentElement
+    const offset = container && inbox?.contains(container) ? container.scrollTop : 0
     const messages: Message[] = []
     if (thread && title) {
       const nodes = list(
@@ -279,10 +296,11 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     return {
       account, folder, rows, thread, title, messages, blocked, recognized, loading,
       accountConflict: handles.size > 1, foreground: !document.hidden,
-      clicked, draft, selectedRow, inViewport,
+      clicked, draft, selectedRow, inViewport, hints, offset,
     }
   }, { expected: origin, intent, native })
   if (data.blocked) throw new Verification()
+  for (const [id, hint] of Object.entries(data.hints ?? {})) data.hints![id] = hash(hint)
   return data
 }
 export function button(page: Page, name: RegExp) {

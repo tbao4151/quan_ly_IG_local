@@ -1,4 +1,6 @@
 import type { BrowserContext, Page } from 'playwright'
+import { InboxIndex } from './inboxIndex'
+import { scrollList } from './scrollList'
 import { inboxUrl, requestsUrl, launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
@@ -32,6 +34,7 @@ export class Agent {
   private rows = new Map<InboxFolder, Conversation[]>()
   private messages = new Map<InboxFolder, Message[]>()
   private queue: CommandQueue
+  private index: InboxIndex
   private pending?: Promise<void>
   private paused = false
   private commanding = false
@@ -50,6 +53,7 @@ export class Agent {
     private localBrowser?: LocalBrowser,
     private log?: (code: string) => void,
   ) {
+    this.index = new InboxIndex(store)
     this.queue = new CommandQueue(store)
     for (const f of folders) this.status(f, 'disconnected', 'Chưa mở Chrome.')
   }
@@ -103,7 +107,9 @@ export class Agent {
         this.confirmed = undefined
       }
       this.stats.delete(source)
-      this.rows.delete(source)
+      if (this.native && (errorCode === 'IG_LOADING' || errorCode === 'IG_ROWS_SELECTOR'))
+        this.rows.set(source, (this.rows.get(source) ?? []).map(row => ({ ...row, cached: true })))
+      else this.rows.delete(source)
       this.messages.delete(source)
     }
     this.publish('browser.status.changed')
@@ -198,10 +204,16 @@ export class Agent {
       return conv
     })
     if (this.native) for (const row of next) row.previewVersion = previewVersion(row)
+    if (this.native) {
+      this.index.merge(account, f, next, state.hints ?? {}, state.offset ?? 0)
+      for (const source of folders) {
+        if (source === f || this.states.get(source)?.status === 'connected')
+          this.rows.set(source, this.index.rows(source))
+      }
+    } else this.rows.set(f, next)
     const changed = selectionChanged ||
-      JSON.stringify(next) !== JSON.stringify(prior) ||
+      JSON.stringify(this.rows.get(f)) !== JSON.stringify(prior) ||
       JSON.stringify(messages) !== JSON.stringify(this.messages.get(f))
-    this.rows.set(f, next)
     this.messages.set(f, messages)
     this.status(f, 'connected', next.some((r) => r.readOnly)
       ? 'Theo dõi danh sách đang tải trên Instagram.'
@@ -212,6 +224,7 @@ export class Agent {
     if (this.starting) return this.pending
     ensure(!this.busy, 'Đang thực hiện lệnh.')
     this.starting = true
+    this.cancelBatch()
     await this.pending
     this.paused = false
     this.pending = this.launch()
@@ -223,6 +236,7 @@ export class Agent {
         this.starting = false
       })
     await this.pending
+    if (this.native && !this.closing && !this.paused) this.scheduleBatch()
     this.timer ??= setInterval(() => {
       if (this.paused || this.busy || this.closing) return
       this.count++
@@ -331,6 +345,49 @@ export class Agent {
       w.flowerObserver = observer
     })
   }
+  private batchTimer?: NodeJS.Timeout
+  private batchGeneration = 0
+  private cancelBatch() {
+    clearTimeout(this.batchTimer)
+    this.batchGeneration++
+  }
+  private scheduleBatch(sources = folders, round = 0) {
+    const generation = this.batchGeneration
+    this.batchTimer = setTimeout(() => {
+      if (this.busy || this.paused || this.closing || this.scanning || generation !== this.batchGeneration) {
+        if (this.scanning && generation === this.batchGeneration) this.scheduleBatch(sources, round)
+        return
+      }
+      this.scanning = true
+      this.pending = (async () => {
+        const next: InboxFolder[] = []
+        for (const f of sources) {
+          if (this.busy || this.paused || this.closing || generation !== this.batchGeneration) break
+          const page = this.pages.get(f)
+          if (!page || this.states.get(f)?.status !== 'connected') continue
+          try {
+            const state = await this.read(f)
+            if (state.draft || state.thread || this.busy || generation !== this.batchGeneration) continue
+            const issue = validateInbox(state, this.account(), f)
+            if (issue) {
+              if (issue === 'IG_LOADING' && round < 8) next.push(f)
+              continue
+            }
+            this.apply(f, state)
+            if (round < 8 && await scrollList(page, this.origin, 'next') !== undefined) next.push(f)
+            else {
+              await scrollList(page, this.origin, 'restore')
+              this.dirty.add(f)
+            }
+          } catch {
+            this.dirty.add(f)
+          }
+        }
+        if (generation === this.batchGeneration && next.length) this.scheduleBatch(next, round + 1)
+      })().finally(() => { this.scanning = false })
+    }, 650)
+  }
+
   private refreshTimer?: NodeJS.Timeout
   private scheduleRefresh() {
     if (!this.native || this.closing || this.refreshTimer) return
@@ -420,6 +477,7 @@ export class Agent {
   async focusTab(source: InboxFolder) {
     const page = this.pages.get(source)
     ensure(page && !this.busy && !this.paused && !this.closing, 'Chrome chưa sẵn sàng.')
+    this.cancelBatch()
     this.commanding = true
     try {
       await this.pending
@@ -437,6 +495,7 @@ export class Agent {
   private lastIntent?: OpenRequest['intent']
 
   async openNative(input: OpenRequest) {
+    this.cancelBatch()
     ensure(!this.starting && !this.paused && !this.closing &&
       (!this.commanding || this.navigation.busy), 'Chrome chưa sẵn sàng.')
     if (input.order) {
@@ -467,7 +526,22 @@ export class Agent {
         const page = this.pages.get(input.source)
         ensure(page && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
         const states = await this.checkDrafts()
-        const before = states.get(input.source)!
+        let before = states.get(input.source)!
+        if (known.cached && !input.order && !before.rows.some(r => r.id === known.id)) {
+          ensure(!validateInbox(before, this.account(), input.source), 'Chưa xác minh nguồn.')
+          const offset = this.index.offset(input.id)
+          ensure(offset !== undefined, 'Hãy chọn lại từ Instagram.')
+          current()
+          if (!before.foreground) await page.bringToFront()
+          current()
+          await scrollList(page, this.origin, offset)
+          await page.waitForTimeout(350)
+          current()
+          before = await this.read(input.source)
+          this.apply(input.source, before)
+          ensure(!before.draft && before.rows.some(r => r.id === known.id),
+            'Đã tìm trong danh sách. Vui lòng chọn lại dòng hiện tại để xác minh khách.')
+        }
         const row = uniqueTarget(before, this.account(), input)
         const verified = (state: Visible) => state.foreground && this.actual(state) === row.id
         if (input.order) {
@@ -560,6 +634,7 @@ export class Agent {
   }
   async close() {
     this.closing = true
+    this.cancelBatch()
     clearTimeout(this.refreshTimer)
     clearInterval(this.timer)
     await this.pending

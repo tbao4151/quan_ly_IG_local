@@ -169,6 +169,8 @@ it.each(['Primary', 'Chính', 'General', 'Chung'])('reads a %s preview without i
   expect(state.rows[0].id).toMatch(/^view:/)
   expect((await read()).rows[0].id).toBe(state.rows[0].id)
   await page.locator('span[title]').evaluate(el => el.setAttribute('title', 'Mai Lan'))
+  expect((await read()).recognized).toBe(false)
+  await page.locator('span[title]').evaluate(el => { el.textContent = 'Mai Lan' })
   expect((await read()).rows[0].id).not.toBe(state.rows[0].id)
 })
 
@@ -294,6 +296,17 @@ it('rejects duplicate names, remounted rows and a changed folder without any cli
   expect((await inspect(page, origin, target, true)).clicked).toBe(false)
   await page.getByRole('tab').first().evaluate(el => { el.textContent = 'General' })
   expect((await inspect(page, origin, target, true)).clicked).toBe(false)
+})
+
+it('ignores a numeric counter but accepts a structured numeric display name', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary').replaceAll('Mai Anh', '1'))
+  await page.locator('[role=navigation]').evaluate(el => {
+    el.insertAdjacentHTML('beforeend', '<div role="button"><span title="1">1</span></div>')
+  })
+  const state = await read()
+  expect(state.recognized).toBe(true)
+  expect(state.rows.map(row => row.displayName)).toEqual(['1'])
 })
 
 it('detects a closed tab', async () => {

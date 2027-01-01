@@ -32,6 +32,7 @@ export class Storage {
   prune() {
     const day = 86400000,
       now = Date.now()
+    this.db.prepare("DELETE FROM kv WHERE k LIKE 'threads:%' AND updated<?").run(now - day)
     this.db.prepare("DELETE FROM kv WHERE k LIKE 'seen:%' AND updated<?").run(now - day * 30)
     this.db
       .prepare(

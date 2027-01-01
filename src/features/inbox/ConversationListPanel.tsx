@@ -106,7 +106,7 @@ export function ConversationListPanel({
                 key={tab.id}
                 type="button"
                 role="tab"
-                title={stats ? `${tab.title} · Đang thấy ${stats.visible} · Trong DOM ${stats.loaded} · Đã quan sát ${stats.observed} lượt dòng` : tab.title}
+                title={stats ? `${tab.title} · Đang thấy ${stats.visible} · Trong DOM ${stats.loaded} · Đã quan sát ${stats.observed} lượt dòng · Danh sách có thể chưa tải hết` : tab.title}
                 data-testid={`folder-tab-${tab.id}`}
                 aria-selected={active}
                 onClick={() => onFolderChange(tab.id)}
@@ -230,6 +230,7 @@ export function ConversationListPanel({
                             : 'text-slate-500 dark:text-slate-400',
                         )}
                       >
+                        {conv.cached && <span className="mr-1 font-medium text-amber-700 dark:text-amber-300">Đã lưu</span>}
                         {conv.lastMessagePreview}
                       </p>
 

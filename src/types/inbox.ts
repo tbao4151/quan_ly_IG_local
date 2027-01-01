@@ -37,6 +37,8 @@ export interface Conversation {
   /** A visible preview without a verifiable Instagram thread ID. */
   readOnly?: boolean
   previewVersion?: string
+  cached?: boolean
+  username?: string
   lastMessagePreview: string
   lastMessageDirection: MessageDirection | 'unknown'
   /** Last time a customer (incoming) message arrived. */
