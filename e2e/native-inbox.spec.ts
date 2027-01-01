@@ -74,7 +74,43 @@ test('native panel requests one verified DOM click and never builds a composer',
     test.info().annotations.push({ type: 'native-ms', description: JSON.stringify({ update: latency, open: performance.now()-selected }) })
     await expect(page.getByTestId('chat-composer-input')).toHaveCount(0)
     expect(source.url()).toMatch(/\/t\/123\/$/)
+    // Native selection without aria-selected requires a matching click, heading and thread route.
+    await source.evaluate(() => {
+      const list = document.querySelector('#list')!
+      const header = document.querySelector('header h2')!
+      document.querySelector('#customer')!.removeAttribute('aria-selected')
+      for (const [i, name] of ['Buyer A', 'Buyer B', 'Buyer C'].entries()) {
+        const item = document.createElement('div')
+        item.setAttribute('role', 'button')
+        item.innerHTML = '<span dir="auto"><span title="' + name + '">' + name + '</span></span>' +
+          '<span dir="auto">Hi</span><abbr>1m</abbr>'
+        item.onclick = () => {
+          history.pushState({}, '', '/direct/t/' + (200+i) + '/')
+          header.textContent = name
+        }
+        list.appendChild(item)
+      }
+    })
+    const buyer = (name: string) => row.filter({ hasText: name })
+    await expect(buyer('Buyer C')).toBeVisible()
+    await source.getByText('Buyer B').click()
+    await expect(buyer('Buyer B')).toHaveAttribute('aria-current', 'true')
+    const chosen = () => service.agent.conversations.find(c => c.id === service.agent.snapshot.selected)?.displayName
+    expect(chosen()).toBe('Buyer B')
+    await page.evaluate(() => {
+      for (const name of ['Buyer A', 'Buyer B', 'Buyer C']) {
+        const button = [...document.querySelectorAll<HTMLElement>('[data-testid^="conv-item-"]')]
+          .find(el => el.textContent?.includes(name))!
+        button.click()
+      }
+    })
+    await expect(buyer('Buyer C')).toHaveAttribute('aria-current', 'true')
+    await expect(source).toHaveURL(/\/t\/202\/$/)
+    await expect.poll(chosen).toBe('Buyer C')
     await source.locator('textarea').fill('draft')
+    await buyer('Buyer A').click()
+    await expect(buyer('Buyer C')).toHaveAttribute('aria-current', 'true')
+    await expect(source.locator('textarea')).toHaveValue('draft')
     await expect(service.agent.focusTab('general')).rejects.toThrow('nháp')
     await source.locator('textarea').fill('')
     await service.agent.focusTab('general')

@@ -22,6 +22,8 @@ interface Orders {
 interface Inbox {
   native?: boolean
   selected?: string | null
+  unverified?: boolean
+  selectionVersion?: number
   counts?: Partial<Record<Conversation['folder'], { visible: number; loaded: number; observed: number }>>
   statuses: AgentSourceState[]
   conversations: Conversation[]
@@ -41,7 +43,7 @@ export interface Update {
   payload?: { item?: AppNotification; minutes?: number; preview?: string; key?: string }
 }
 export interface Live {
-  openNative: (row: Conversation, order?: Order) => Promise<{ id: string }>
+  openNative: (row: Conversation, order?: Order) => Promise<{ id: string; selectionVersion: number }>
   focusTab: (source: Conversation['folder']) => Promise<unknown>
   place: (placement: Placement) => Promise<{ state: DockState }>
   subscribe: (change: (patch: Partial<Snapshot>, event: Update) => void, lost: () => void) => () => void
@@ -58,6 +60,8 @@ export function createLiveServices(): AppServices {
     agent: { statuses: [], conversations: [], messages: [] },
     sheets: { orders: [], statusOptions: [], syncedAt: null, state: { status: 'idle' } },
   }
+  const navigationClient = crypto.randomUUID()
+  let navigationSequence = 0
   let sendingKey: string | null = null
   let token = ''
   let online = false
@@ -221,6 +225,7 @@ export function createLiveServices(): AppServices {
       focusTab: (source) => post('/native/tab', { source }),
       openNative: (row, order) => post('/native/open', {
         key: crypto.randomUUID(), id: row.id, source: row.folder, version: row.previewVersion,
+        intent: order ? undefined : { client: navigationClient, sequence: ++navigationSequence },
         order: order ? { id: order.id, version: order.version } : undefined,
       }),
       subscribe, mark: (ids) => post('/read', { ids }), clear: () => post('/clear', { confirm: true }),

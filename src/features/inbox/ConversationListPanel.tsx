@@ -173,6 +173,7 @@ export function ConversationListPanel({
                 <li key={conv.id}>
                   <button
                     type="button"
+                    aria-current={selected ? "true" : undefined}
                     data-testid={`conv-item-${conv.id}`}
                     data-unread={conv.unread ? 'true' : 'false'}
                     onClick={() => onSelect(conv.id)}

@@ -38,6 +38,7 @@ import { DepositConfirmDialog } from './DepositConfirmDialog'
 export function OrderInfoPanel({
   width,
   view,
+  verification,
   syncing,
   movingFolder,
   onCollapse,
@@ -48,6 +49,7 @@ export function OrderInfoPanel({
 }: {
   width: number
   view: ConversationView | null
+  verification?: string | null
   syncing: boolean
   movingFolder: boolean
   onCollapse: () => void
@@ -122,7 +124,9 @@ export function OrderInfoPanel({
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto p-3">
-        {!view ? (
+        {verification ? (
+          <p role="status" className="text-sm text-slate-500">{verification}</p>
+        ) : !view ? (
           <EmptyState
             icon={<Package className="h-4 w-4" />}
             title="Chưa chọn khách hàng"

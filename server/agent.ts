@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from 'playwright'
 import { inboxUrl, requestsUrl, launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
-import { activeRow, previewVersion, uniqueTarget, type OpenRequest } from './navigation'
+import { LatestNavigation, activeRow, previewVersion, uniqueTarget, type OpenRequest } from './navigation'
 import { type NavigationIntent, inspect, instagram, labels, Verification, type Visible } from './instagram'
 import { inboxError, InboxFailure, validateInbox, waitForInbox, type InboxError } from './inboxConnection'
 import { ensure, SafeError, hash, iso, type Command, type Publish } from './core'
@@ -79,7 +79,9 @@ export class Agent {
   get snapshot() {
     return {
       native: this.native,
+      selectionVersion: this.selectionVersion,
       selected: this.selected,
+      unverified: this.unverified,
       counts: Object.fromEntries(this.stats),
       statuses: this.statuses,
       conversations: this.conversations,
@@ -87,7 +89,7 @@ export class Agent {
     }
   }
   get busy() {
-    return this.commanding || this.starting
+    return this.commanding || this.starting || this.navigation.busy
   }
   private status(source: InboxFolder, status: AgentSourceState['status'], message: string, errorCode?: InboxError) {
     const old = this.states.get(source)
@@ -95,7 +97,11 @@ export class Agent {
     this.states.set(source, { source, status, message, errorCode, updatedAt: iso() })
     if (errorCode) this.log?.(source + '_' + errorCode)
     if (status !== 'connected') {
-      if (this.rows.get(source)?.some(r => r.id === this.selected)) this.selected = null
+      if (this.rows.get(source)?.some(r => r.id === this.selected)) {
+        this.selectionVersion++
+        this.selected = null
+        this.confirmed = undefined
+      }
       this.stats.delete(source)
       this.rows.delete(source)
       this.messages.delete(source)
@@ -204,7 +210,7 @@ export class Agent {
   }
   async connect() {
     if (this.starting) return this.pending
-    ensure(!this.commanding, 'Đang thực hiện lệnh.')
+    ensure(!this.busy, 'Đang thực hiện lệnh.')
     this.starting = true
     await this.pending
     this.paused = false
@@ -259,10 +265,14 @@ export class Agent {
           this.dirty.add(f)
         })
         page.on('framenavigated', (frame) => {
-          if (frame === page?.mainFrame()) this.dirty.add(f)
+          if (frame === page?.mainFrame()) {
+            this.dirty.add(f)
+            if (this.native) this.scheduleRefresh()
+          }
         })
         await page.exposeFunction('flowerChanged', () => {
           this.dirty.add(f)
+          this.scheduleRefresh()
         })
       }
     }
@@ -321,6 +331,14 @@ export class Agent {
       w.flowerObserver = observer
     })
   }
+  private refreshTimer?: NodeJS.Timeout
+  private scheduleRefresh() {
+    if (!this.native || this.closing || this.refreshTimer) return
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined
+      if (!this.busy && !this.paused && !this.closing && this.dirty.size) this.refresh()
+    }, 70)
+  }
   private scanning = false
   private refresh() {
     if (this.scanning) return
@@ -347,6 +365,8 @@ export class Agent {
       }
     }
   }
+  private selectionVersion = 0
+  private unverified = false
   private selected: string | null = null
   private confirmed?: { thread: string; row: string }
   private stats = new Map<InboxFolder, { visible: number; loaded: number; observed: number }>()
@@ -363,22 +383,38 @@ export class Agent {
     const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
     this.stats.set(f, counts)
     if (!state.foreground) return changed
-    const bound = this.confirmed
-    const same = bound && bound.thread === state.thread &&
-      state.rows.find(r => r.id === bound.row && r.displayName === state.title)
-    const next = activeRow(state)?.id ?? (same ? same.id : null)
-    if (!same) this.confirmed = undefined
-    if (this.selected === next) return changed
+    const next = this.actual(state)
+    const uncertain = !!state.thread && !next
+    if (uncertain && !this.unverified) {
+      // The URL often changes a frame before the thread heading.
+      this.dirty.add(f)
+      this.scheduleRefresh()
+    }
+    if (this.selected === next && uncertain === this.unverified && this.confirmed?.thread === state.thread) return changed
+    this.confirmed = next && state.thread ? { row: next, thread: state.thread } : undefined
+    this.selectionVersion++
     this.selected = next
+    this.unverified = uncertain
     return true
   }
 
+  private actual(state: Visible) {
+    const active = activeRow(state)
+    if (active) return active.id
+    const bound = this.confirmed
+    if (!state.selectedRow && bound && bound.thread === state.thread &&
+        state.rows.some(r => r.id === bound.row && r.displayName === state.title)) return bound.row
+    return null
+  }
+
   private async checkDrafts() {
-    for (const [f, tab] of this.pages) {
-      ensure(!tab.isClosed(), 'Cần kết nối lại Chrome.')
-      const status = await this.read(f)
-      ensure(!status.draft, 'Hoàn tất bản nháp trong Instagram trước khi đổi hội thoại.')
-    }
+    const states = await Promise.all(folders.map(async f => {
+      const state = await this.read(f)
+      ensure(!state.draft, 'Hoàn tất bản nháp trong Instagram trước khi đổi hội thoại.')
+      return [f, state] as const
+    }))
+    ensure(!this.paused && !this.closing)
+    return new Map(states)
   }
 
   async focusTab(source: InboxFolder) {
@@ -387,8 +423,8 @@ export class Agent {
     this.commanding = true
     try {
       await this.pending
-      await this.checkDrafts()
-      ensure(!validateInbox(await this.read(source), this.account(), source), 'Kiểm tra thẻ trong Instagram.')
+      const states = await this.checkDrafts()
+      ensure(!validateInbox(states.get(source)!, this.account(), source), 'Kiểm tra thẻ trong Instagram.')
       await page.bringToFront()
       this.apply(source, await this.read(source))
       return { source }
@@ -397,9 +433,28 @@ export class Agent {
     }
   }
 
+  private navigation = new LatestNavigation()
+  private lastIntent?: OpenRequest['intent']
+
   async openNative(input: OpenRequest) {
+    ensure(!this.starting && !this.paused && !this.closing &&
+      (!this.commanding || this.navigation.busy), 'Chrome chưa sẵn sàng.')
+    if (input.order) {
+      ensure(!this.busy && this.selected === input.id, 'Cần xác minh lại hội thoại trước khi kiểm tra cọc.')
+      return this.navigate(input, () => {})
+    }
+    if (input.intent) {
+      const previous = this.lastIntent
+      ensure(!previous || previous.client !== input.intent.client || previous.sequence < input.intent.sequence,
+        'Đã chọn hội thoại khác.')
+      this.lastIntent = input.intent
+    }
+    return this.navigation.run(current => this.navigate(input, current))
+  }
+
+  private async navigate(input: OpenRequest, current: () => void) {
     const known = this.conversations.find(c => c.id === input.id && c.folder === input.source)
-    ensure(known && !this.busy && !this.paused && !this.closing, 'Chrome chưa sẵn sàng hoặc danh sách đã đổi.')
+    ensure(known && !this.closing && !this.paused && !this.starting, 'Kiểm tra lại danh sách hội thoại.')
     const command: Command = {
       key: input.key, id: input.id, name: known.displayName, source: input.source,
       action: input.order ? 'deposit' : 'open', order: input.order,
@@ -408,38 +463,53 @@ export class Agent {
       this.commanding = true
       try {
         await this.pending
+        current()
         const page = this.pages.get(input.source)
         ensure(page && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
-        const row = uniqueTarget(await this.read(input.source), this.account(), input)
-        if (input.order) await this.confirm(row, input.order)
-        await this.checkDrafts()
+        const states = await this.checkDrafts()
+        const before = states.get(input.source)!
+        const row = uniqueTarget(before, this.account(), input)
+        const verified = (state: Visible) => state.foreground && this.actual(state) === row.id
+        if (input.order) {
+          ensure(verified(before), 'Hãy chọn đúng hội thoại để xác nhận cọc.')
+          await this.confirm(row, input.order)
+          const after = await this.read(input.source)
+          uniqueTarget(after, this.account(), input)
+          ensure(verified(after) && !after.draft, 'Hội thoại đã thay đổi. Kiểm tra lại Instagram.')
+          return { id: row.id, selectionVersion: this.selectionVersion }
+        }
         guard()
-        await page.bringToFront()
-        const before = await this.read(input.source)
-        uniqueTarget(before, this.account(), input)
+        current()
+        if (verified(before)) {
+          this.apply(input.source, before)
+          return { id: row.id, selectionVersion: this.selectionVersion }
+        }
+        if (!before.foreground || (this.selected && !before.rows.some(r => r.id === this.selected)))
+          await page.bringToFront()
+        current()
         guard()
-        if (activeRow(before)?.id !== row.id) {
+        if (this.actual(before) !== row.id) {
           const pressed = await this.read(input.source, { row, account: this.account().toLowerCase() })
           ensure(pressed.clicked, 'Không xác định được đúng dòng. Hãy chọn trong Instagram.')
           commit()
         }
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 28; i++) {
           guard()
+          current()
           const state = await this.read(input.source)
-          if (state.thread && state.title === row.displayName && !validateInbox(state, this.account(), input.source) &&
-            (activeRow(state)?.id === row.id || (state.thread !== before.thread && !state.selectedRow &&
-              state.rows.some(r => r.id === row.id && r.displayName === row.displayName) &&
-              (!row.readOnly ? row.id === state.thread : state.rows.filter(r => r.displayName === row.displayName).length === 1)))) {
-            this.confirmed = { thread: state.thread, row: row.id }
+          current()
+          if (state.foreground && state.thread && state.title === row.displayName &&
+              !validateInbox(state, this.account(), input.source) && verified(state)) {
             this.apply(input.source, state)
-            return { id: row.id }
+            return { id: row.id, selectionVersion: this.selectionVersion }
           }
-          await page.waitForTimeout(200)
+          await page.waitForTimeout(i < 6 ? 45 : 160)
         }
         throw new SafeError('Không xác minh được hội thoại vừa mở. Kiểm tra trực tiếp Instagram.')
       } finally {
         this.commanding = false
-        this.dirty = new Set(folders)
+        this.dirty.add(input.source)
+        this.scheduleRefresh()
       }
     })
   }
@@ -490,6 +560,7 @@ export class Agent {
   }
   async close() {
     this.closing = true
+    clearTimeout(this.refreshTimer)
     clearInterval(this.timer)
     await this.pending
     clearInterval(this.timer)

@@ -68,7 +68,8 @@ export function connectWorkspace(live: Live) {
           const existing = previous.get(c.id)
           return existing && JSON.stringify(existing) === JSON.stringify(c) ? existing : c
         })
-        const selected = agent.native ? agent.selected : old.selectedConversationId
+        const late = event.type !== 'snapshot' && (agent.selectionVersion ?? 0) < old.selectionVersion
+        const selected = agent.native ? (late ? old.verifiedId : agent.selected) : old.selectedConversationId
         const id = conversations.find(c => c.id === selected)?.id ?? null
         const warning = agent.statuses.find(
           (s) => s.status === 'login_required' || s.status === 'lost' || s.status === 'error',
@@ -78,7 +79,10 @@ export function connectWorkspace(live: Live) {
         for (const status of agent.statuses) useAgentStore.getState().applyState(status)
         useInboxStore.setState({
           conversations,
-          selectedConversationId: id,
+          selectedConversationId: agent.native && old.requestedId ? old.selectedConversationId : id,
+          verifiedId: id,
+          selectionVersion: late ? old.selectionVersion : agent.selectionVersion ?? 0,
+          navigationError: agent.unverified ? 'Chưa xác minh được hội thoại đang mở trong Instagram.' : null,
           messagesByConversation: id ? { [id]: agent.messages.filter((m) => m.conversationId === id) } : {},
           loadingConversations: false,
           error: !conversations.length && warning ? (warning.message ?? null) : null,
@@ -110,7 +114,8 @@ export function connectWorkspace(live: Live) {
       const error = 'Mất kết nối backend. Dữ liệu có thể đã cũ. Đang kết nối lại…'
       queue.length = 0
       speech.cancel()
-      useInboxStore.setState({ loadingConversations: false, error })
+      useInboxStore.setState({ loadingConversations: false, error, verifiedId: null,
+        selectedConversationId: null, navigationError: error })
       useOrdersStore.setState({ loading: false, error })
       useSettingsStore.setState({ sheetsConnection: { status: 'error', message: error } })
       for (const prev of Object.values(useAgentStore.getState().sources))

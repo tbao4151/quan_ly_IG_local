@@ -6,6 +6,7 @@ import type { Visible } from './instagram'
 export const openSchema = z.strictObject({
   id: z.union([threadId, z.string().regex(/^view:[0-9a-f-]{36}$/)]),
   key: z.uuid(), source: folder,
+  intent: z.strictObject({ client: z.uuid(), sequence: z.int().positive() }).optional(),
   version: z.string().regex(/^[a-f0-9]{64}$/),
   order: z.strictObject({ id: orderId, version: z.string().length(64) }).optional(),
 })
@@ -33,4 +34,27 @@ export function activeRow(state: Visible) {
   const candidates = state.rows.filter(r => r.displayName === state.title &&
     (r.id === state.thread || (r.readOnly && r.id === state.selectedRow)))
   if (candidates.length === 1) return candidates[0]
+}
+
+// At most one running DOM operation. Waiting requests share its completion,
+// and only the last one may enter CommandQueue. Never retry a click.
+export class LatestNavigation {
+  private ticket = 0
+  private running?: Promise<void>
+  get busy() { return !!this.running }
+
+  async run<T>(work: (current: () => void) => Promise<T>) {
+    const ticket = ++this.ticket
+    const current = () => ensure(ticket === this.ticket, 'Đã chọn hội thoại khác.')
+    if (this.running) await this.running
+    current()
+    const result = work(current)
+    const done = result.then(() => {}, () => {})
+    this.running = done
+    try {
+      return await result
+    } finally {
+      if (this.running === done) this.running = undefined
+    }
+  }
 }

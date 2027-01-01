@@ -81,7 +81,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     const selected = list(inbox ?? document, '[role=tab][aria-selected=true], [role=tab][aria-current=page]')
       .map((el) => label(el).replace(/\s*\(\d+\+?\)$/, ''))
     const requests = /^(Message requests|Requests|Tin nhắn (đang )?chờ|Yêu cầu nhắn tin)$/i
-    if (/^\/direct\/requests\/?$/.test(location.pathname) &&
+    if (/^\/direct\/requests\/(?:t\/\d+\/?)?$/.test(location.pathname) &&
         list(document, 'h1,h2,[role=heading]').some((el) => requests.test(label(el)))) {
       selected.push('Requests')
     }
@@ -92,12 +92,16 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     ] as const
     const active = matches.filter(([, pattern]) => selected.some((s) => pattern.test(s)))
     const folder = active.length === 1 ? active[0][0] : undefined
-    const thread = location.pathname.match(/^\/direct\/t\/(\d{1,40})\/?$/)?.[1]
+    const thread = location.pathname.match(/^\/direct\/(?:requests\/)?t\/(\d{1,40})\/?$/)?.[1]
     const headings = list(
       document,
       'main header h1,main header h2,main header [role=heading],main header a[href],[role=main] header [role=heading]',
     )
-    const title = headings.length === 1 ? headings[0].innerText.trim() : undefined
+    const titles = new Set((headings.length ? headings : list(document,
+      'main [role=button] h2, [role=main] [role=button] [role=heading]',
+    )).filter(el => !el.closest('[role=navigation],[role=log],[role=row],[role=dialog]'))
+      .map(el => el.innerText.trim()).filter(Boolean))
+    const title = titles.size === 1 ? [...titles][0] : undefined
     const time = (node: Element) => {
       const stamp = node.querySelector('time[datetime]')?.getAttribute('datetime')
       return stamp && /^\d{4}-\d\d-\d\dT/.test(stamp) && Number.isFinite(Date.parse(stamp))
@@ -219,7 +223,8 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         n.innerText.trim(),
       ),
     )
-    const draft = !!list(document, 'textarea, [contenteditable=true], input[type=file]').find(el =>
+    const draft = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=file]')).some(el => !!el.files?.length) ||
+      !!list(document, 'textarea, [contenteditable=true]').find(el =>
       el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? !!el.value : !!el.innerText.trim(),
     )
     const loading = document.readyState === 'loading' || !!list(inbox ?? document, '[role=progressbar],[aria-busy=true]').length
@@ -230,7 +235,24 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       el.matches('[aria-current=page],[aria-selected=true],[aria-pressed=true]') ||
       !!el.querySelector('[aria-current=page],[aria-selected=true]'),
     )
-    const selectedRow = selectedRows.length === 1 ? selectedRows[0][0] : undefined
+    const pageState = window as Window & {
+      flowerTargets?: Map<string, HTMLElement>
+      flowerClick?: { id: string; from: string; expires: number; thread?: string }
+    }
+    if (native && !pageState.flowerTargets) {
+      document.addEventListener('click', event => {
+        if (!(event.target instanceof Element)) return
+        const target = event.target
+        const item = [...pageState.flowerTargets!].find(([, el]) => el.contains(target))
+        if (item) pageState.flowerClick = { id: item[0], from: location.pathname, expires: Date.now() + 4500 }
+      }, true)
+    }
+    if (native) pageState.flowerTargets = elements
+    const click = pageState.flowerClick
+    if (click && !click.thread && thread && click.from !== location.pathname && Date.now() < click.expires)
+      click.thread = thread
+    const selectedRow = selectedRows.length === 1 ? selectedRows[0][0] :
+      !selectedRows.length && thread && click?.thread === thread ? click.id : undefined
     const inViewport = [...elements.values()].filter(el => {
       const rect = el.getBoundingClientRect()
       const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2

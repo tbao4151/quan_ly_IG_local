@@ -11,7 +11,12 @@ import type {
 } from '@/types'
 import { getServices } from '@/services/registry'
 
+let navigationTicket = 0
 export interface InboxState {
+  requestedId: string | null
+  verifiedId: string | null
+  selectionVersion: number
+  navigationError: string | null
   conversations: Conversation[]
   messagesByConversation: Record<string, Message[]>
   selectedConversationId: string | null
@@ -45,6 +50,10 @@ function replaceConversation(list: Conversation[], updated: Conversation): Conve
 }
 
 export const useInboxStore = create<InboxState>((set, get) => ({
+  requestedId: null,
+  verifiedId: null,
+  selectionVersion: 0,
+  navigationError: null,
   conversations: [],
   messagesByConversation: {},
   selectedConversationId: null,
@@ -90,19 +99,26 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     const live = getServices().live
     const current = get().conversations.find(c => c.id === id)
     if (current?.previewVersion && live) {
-      if (get().loadingMessagesId) return
-      set({ loadingMessagesId: current.id, selectedConversationId: null })
+      const ticket = ++navigationTicket
+      set({ requestedId: current.id, loadingMessagesId: current.id, navigationError: null })
       try {
         const verified = await live.openNative(current)
-        if (verified.id === current.id) set({ selectedConversationId: verified.id })
+        if (ticket !== navigationTicket) return
+        if (verified.id === current.id && verified.selectionVersion >= get().selectionVersion)
+          set({ verifiedId: verified.id, selectionVersion: verified.selectionVersion, navigationError: null })
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Kiểm tra hội thoại trực tiếp trong Chrome.')
+        if (ticket !== navigationTicket) return
+        const message = error instanceof Error ? error.message : 'Kiểm tra hội thoại trực tiếp trong Chrome.'
+        set({ navigationError: message })
+        toast.error(message)
       } finally {
-        set({ loadingMessagesId: null })
+        if (ticket === navigationTicket)
+          set({ requestedId: null, loadingMessagesId: null, selectedConversationId: get().verifiedId })
       }
       return
     }
-    set({ selectedConversationId: id })
+    navigationTicket++
+    set({ selectedConversationId: id, requestedId: null, navigationError: null })
     if (!id) return
     if (getServices().live) {
       await get().loadMessages(id)

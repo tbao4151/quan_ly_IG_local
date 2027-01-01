@@ -36,6 +36,8 @@ export function InboxScreen() {
   const conversations = useInboxStore((s) => s.conversations)
   const messagesByConversation = useInboxStore((s) => s.messagesByConversation)
   const selectedId = useInboxStore((s) => s.selectedConversationId)
+  const requested = useInboxStore(s => s.requestedId)
+  const navigationError = useInboxStore(s => s.navigationError)
   const folderTab = useInboxStore((s) => s.folderTab)
   const priorityFilter = useInboxStore((s) => s.priorityFilter)
   const searchQuery = useInboxStore((s) => s.searchQuery)
@@ -152,7 +154,7 @@ export function InboxScreen() {
           width={effectiveLeftWidth}
           views={filteredViews}
           totalViews={allViews}
-          selectedId={selectedId}
+          selectedId={requested ?? selectedId}
           folderTab={folderTab}
           priorityFilter={priorityFilter}
           searchQuery={searchQuery}
@@ -226,7 +228,8 @@ export function InboxScreen() {
               onChange={setInboxRightWidth}
             />
             <OrderInfoPanel
-              key={JSON.stringify([selectedId,activeView?.match.order?.version,orderError])}
+              key={JSON.stringify([selectedId,requested,activeView?.match.order?.version,orderError])}
+              verification={native ? requested ? 'Đang xác minh hội thoại…' : navigationError : null}
               width={effectiveRightWidth}
               view={orderError && activeView ? {...activeView,canConfirmDeposit:false} : activeView}
               syncing={syncingOrders}

@@ -67,6 +67,14 @@ Windows thật khởi động backend 2,25 giây. Chrome có sandbox, ba nguồn
 
 Phase 2 qua typecheck, lint, 68 Vitest, build, 9 E2E (21,9 giây), audit 0. Lượt đầu E2E đợi composer sau khi cảnh báo đã khóa nhập. Sửa thứ tự fixture nhập trước khi tạo cảnh báo và xác nhận số tin không tăng.
 
+### Phase 3 — Điều hướng và kiểm chứng
+
+Sau a8d695b. server/navigation.ts và agent.ts giữ một thao tác đang chạy, chỉ nhận lựa chọn mới nhất đang chờ, kiểm tra thứ tự request và đọc song song trạng thái bản nháp. Xác nhận cọc yêu cầu đúng thread đang mở cả trước và sau kiểm tra Sheets. instagram.ts đối chiếu chỉ dấu lựa chọn hoặc lượt bấm vào đúng phần tử, URL thread và tiêu đề. Không theo dõi bàn phím hay nội dung nhập. workspace.ts, live.ts, inboxStore và các panel tách highlight, yêu cầu, lựa chọn thực và lựa chọn đối chiếu. Khi chưa xác minh, ẩn thao tác theo khách.
+
+Lượt thử A → B → C ban đầu bị lần quét nền xóa lựa chọn. Giới hạn lần quét sau mở theo đúng nguồn. E2E localhost với Chrome, Fastify, DOM và UI thật của CRM đo 76,4 ms mở và 344,3 ms cập nhật preview so với 125,6 và 849 ms trước đây. Một mẫu mỗi lần, không suy ra SLA của Instagram. Đã thử lượt bấm trực tiếp, chuyển nhanh và bảo toàn bản nháp bằng fixture. Chưa mở thread khách thật.
+
+Phase 3 qua typecheck, lint, 69 Vitest, build, 9 E2E trong 26,5 giây và audit 0.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
