@@ -14,6 +14,8 @@ import type { Placement, DockState } from '../../server/native'
 import type { Command } from '../../server/core'
 
 interface Orders {
+  revision?: number
+  epoch?: string
   orders: Order[]
   statusOptions: string[]
   syncedAt: string | null
@@ -50,6 +52,12 @@ export interface Live {
   mark: (ids: string[]) => Promise<AppNotification[]>
   clear: () => Promise<AppNotification[]>
 }
+export function acceptsOrders(current: Orders, next: Orders, snapshot: boolean) {
+  if (!current.epoch) return true
+  if (current.epoch !== next.epoch) return snapshot
+  return (next.revision ?? 0) >= (current.revision ?? 0)
+}
+
 export function createLiveServices(): AppServices {
   const defaults = createDefaultSettings()
   defaults.sheets = { sheetUrl: '', appsScriptUrl: '', tabName: '' }
@@ -70,6 +78,8 @@ export function createLiveServices(): AppServices {
     patch: Partial<Snapshot>,
     event: Update = { type: 'patch', id: 0, at: new Date().toISOString() },
   ) => {
+    if (patch.sheets && !acceptsOrders(state.sheets, patch.sheets, event.type === 'snapshot'))
+      delete patch.sheets
     Object.assign(state, patch)
     onChange?.(patch, event)
   }
@@ -90,7 +100,10 @@ export function createLiveServices(): AppServices {
   }
   async function post<T>(path: string, body: unknown = {}): Promise<T> {
     if (!online) throw new Error('Đang kết nối lại backend. Vui lòng chờ.')
-    return (await request(path, body)).json()
+    const session = token
+    const result = await (await request(path, body)).json()
+    if (!online || session !== token) throw new Error('Phiên đã thay đổi. Kiểm tra lại kết quả.')
+    return result
   }
   async function receive(event: Update, signal: AbortSignal) {
     const get = async <T>(url: string): Promise<T> => (await request(url, {})).json()
@@ -213,7 +226,10 @@ export function createLiveServices(): AppServices {
   async function sync() {
     const sheets = await post<Orders>('/sync')
     apply({ sheets })
-    return { orders: sheets.orders, syncedAt: sheets.syncedAt! }
+    const current = state.sheets
+    if (!current.syncedAt || current.state.status !== 'connected')
+      throw new Error(current.state.message ?? 'Chưa xác minh kết quả đồng bộ.')
+    return { orders: current.orders, syncedAt: current.syncedAt }
   }
   const unsupported = async (): Promise<never> => {
     throw new Error('Không cho phép truy cập theo dòng.')

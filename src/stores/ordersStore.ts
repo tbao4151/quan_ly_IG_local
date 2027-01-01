@@ -44,6 +44,11 @@ export const useOrdersStore = create<OrdersState>((set, get) => ({
     try {
       const services = getServices()
       const syncResult = await services.orders.sync()
+      if (services.live) {
+        // Only the revision-checked workspace publishes live data.
+        set({ loading: false, syncing: false })
+        return
+      }
       const statusOptions = await services.orders.getStatusOptions()
       set({
         orders: syncResult.orders,
@@ -61,10 +66,16 @@ export const useOrdersStore = create<OrdersState>((set, get) => ({
   },
 
   syncOrders: async () => {
-    set({ syncing: true, error: null })
+    const live = !!getServices().live
+    set({ syncing: true, error: live ? get().error : null })
     try {
       const services = getServices()
       const syncResult = await services.orders.sync()
+      if (services.live) {
+        // Only the revision-checked workspace publishes live data.
+        set({ loading: false, syncing: false })
+        return
+      }
       const statusOptions = await services.orders.getStatusOptions()
       set({
         orders: syncResult.orders,
@@ -97,7 +108,7 @@ export const useOrdersStore = create<OrdersState>((set, get) => ({
         const nextUpdating = { ...s.updatingIds }
         delete nextUpdating[orderId]
         return {
-          orders: s.orders.map((o) => (o.id === orderId ? updated : o)),
+          orders: getServices().live ? s.orders : s.orders.map((o) => (o.id === orderId ? updated : o)),
           updatingIds: nextUpdating,
         }
       })
@@ -120,7 +131,7 @@ export const useOrdersStore = create<OrdersState>((set, get) => ({
         const nextUpdating = { ...s.updatingIds }
         delete nextUpdating[orderId]
         return {
-          orders: s.orders.map((o) => (o.id === orderId ? updated : o)),
+          orders: getServices().live ? s.orders : s.orders.map((o) => (o.id === orderId ? updated : o)),
           updatingIds: nextUpdating,
         }
       })

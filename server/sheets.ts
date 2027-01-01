@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { mapSheetRows, cellAddress, validateHeaders } from '@/domain/sheetMapping'
 import { buildConversationView } from '@/domain/classification'
@@ -115,6 +116,9 @@ export class Sheets {
   statusOptions: string[] = []
   state: SheetsConnectionState = { status: 'idle' }
   syncedAt: string | null = null
+  private readonly epoch = randomUUID()
+  private revision = 0
+  private queued = false
   private syncing?: Promise<void>
   private busy = false
   constructor(
@@ -126,7 +130,8 @@ export class Sheets {
     return this.state.status === 'connected' && !!this.syncedAt && Date.now() - Date.parse(this.syncedAt) < 90000
   }
   get snapshot() {
-    return { orders: this.orders, statusOptions: this.statusOptions, state: this.state, syncedAt: this.syncedAt }
+    return { epoch: this.epoch, revision: this.revision,
+      orders: this.orders, statusOptions: this.statusOptions, state: this.state, syncedAt: this.syncedAt }
   }
   get locked() {
     return !!this.syncing || this.busy
@@ -138,7 +143,7 @@ export class Sheets {
     this.orders = []
     this.statusOptions = []
     this.state = { status: 'idle' }
-    this.publish('orders.synced')
+    this.changed()
   }
   async test(config: SheetsSettings) {
     ensure(!this.locked, 'Đang đồng bộ.')
@@ -150,13 +155,25 @@ export class Sheets {
       this.busy = false
     }
   }
-  sync() {
-    if (this.syncing) return this.syncing
+  private changed() {
+    this.revision++
+    this.publish('orders.synced')
+  }
+  sync(manual = false) {
+    const running = this.syncing
+    if (running && (!manual || this.queued)) return running
     ensure(!this.busy, 'Đang xử lý đơn hàng.')
-    this.syncing = this.read().finally(() => {
-      this.syncing = undefined
+    // A manual request during an older read must see a new read, even after failure.
+    this.queued = !!running
+    const read = () => {
+      this.queued = false
+      return this.read()
+    }
+    const next = (running ? running.then(read, read) : read()).finally(() => {
+      if (this.syncing === next) this.syncing = undefined
     })
-    return this.syncing
+    this.syncing = next
+    return next
   }
   private async read() {
     try {
@@ -172,7 +189,7 @@ export class Sheets {
       }
       throw err
     } finally {
-      this.publish('orders.synced')
+      this.changed()
     }
   }
   private find(id: string, version?: string) {
@@ -217,7 +234,7 @@ export class Sheets {
       } catch {
         const error = new SafeError('Chưa xác minh được kết quả ghi. Kiểm tra Sheets trước khi cập nhật tiếp.')
         this.state = { status: 'error', message: error.message, checkedAt: iso() }
-        this.publish('orders.synced')
+        this.changed()
         throw error
       }
     } finally {

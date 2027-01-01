@@ -81,6 +81,14 @@ Sau 78c3719. server/scrollList.ts chỉ cuộn trong danh sách không focus, t�
 
 Instagram thật sau khởi động có 16 Chính (8 đang trong DOM), 6 Chung và 2 Requests. Cả 24 có preview và nhãn thời gian, 3 chưa đọc, không trùng cặp tên/preview. Không thấy tên 1 nên không thể quy kết nguyên nhân trường hợp cũ. Đã siết server/instagram.ts dựa trên DOM thật và thử badge lẫn tên số hợp lệ bằng fixture. 12 tên khớp cột H, 1 tên có nhiều dòng. Chưa xác minh toàn bộ lịch sử, thao tác đổi folder thật hay thay đổi avatar. Qua typecheck, lint, 72 Vitest, build, 9 E2E (22 giây), audit 0.
 
+### Phase 5 — Đồng bộ Sheets
+
+Sau f3a1b8c. ID, tab và địa chỉ Apps Script đang cấu hình trùng cấu hình cục bộ. Đọc trực tiếp GoogleGrid, không qua Apps Script. Không mở hoặc thực thi deployment tạo đơn. Kiểm tra A2:W thật có 535 dòng do định dạng, 127 dòng nghiệp vụ tới dòng 129, không dòng trống xen giữa, không lệch H, đủ 127 phiên bản và ngày, A và J khớp, múi giờ máy Asia/Saigon. Tab mang tên tháng trước vẫn chứa dữ liệu tháng này. Giữ tab người dùng đã chọn.
+
+server/application.ts và sheets.ts xếp lượt đọc mới khi /sync đến trong lúc đang đọc, gộp các yêu cầu cùng chờ, giữ lịch 45 giây. src/services/live.ts bỏ response cũ theo phiên backend và số lần cập nhật. ordersStore.ts để workspace cập nhật dữ liệu live từ một nguồn. nameMatching.ts bỏ ký tự ẩn trước NFC. Giữ mapping, quyền, cách chọn ngày và liên kết thủ công.
+
+Thật trên Windows, /sync 922 ms (revision 1 → 2), khớp snapshot. Chrome headless trên UI production cùng backend 5173 chặn riêng lệnh ghép cửa sổ để không tranh điều khiển, bấm nút đồng bộ nhận HTTP 200 trong 1.080 ms tính đến thông báo, 127 đơn, hiển thị đúng 2/2 đơn ngày hiện tại. Không lỗi JS. Đã kiểm chứng thêm đơn sau dòng trống, sửa mô tả, nhãn và panel đang mở, thêm đơn trùng thành ambiguous trong E2E localhost, không ghi Sheets thật. Typecheck, lint, 75 Vitest, build, 9 E2E (27,1 giây), audit 0.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

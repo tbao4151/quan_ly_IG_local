@@ -41,6 +41,13 @@ describe('nameMatching', () => {
     expect(namesMatch('Lan', 'Lân')).toBe(false)
   })
 
+  it('keeps emoji, composes split accents and rejects a renamed manual match', () => {
+    expect(namesMatch('MA\u200B\u0301I \u{1F337}', 'Mái \u{1F337}')).toBe(true)
+    expect(namesMatch('Mái \u{1F337}', 'Mái')).toBe(false)
+    const orders = mapSheetRows(createMockSheetRows(FIXED_NOW))
+    expect(matchOrdersForName('New name', orders, orders[0].id).status).toBe('none')
+  })
+
   it('matches against column H customerName only and flags ambiguous duplicates', () => {
     const orders = mapSheetRows(createMockSheetRows(FIXED_NOW))
     // Khánh Linh has NFD + extra whitespace in sheet seed

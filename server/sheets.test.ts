@@ -154,6 +154,32 @@ it('keeps stale cache but blocks edits after unknown result', async () => {
   expect(write).toHaveBeenCalledTimes(1)
   expect(service.orders).toHaveLength(1)
 })
+it('runs a fresh manual read after an older sync and preserves the latest good snapshot on failure', async () => {
+  const { service, read, rows, row, sheet } = fixture()
+  const old = structuredClone(sheet)
+  let resume!: () => void
+  const gate = new Promise<void>(resolve => { resume = resolve })
+  read.mockImplementationOnce(async () => { await gate; return { sheets: [old] } })
+  const started = service.sync()
+  const manual = service.sync(true)
+  const duplicate = service.sync(true)
+  expect(read).toHaveBeenCalledTimes(1)
+  const added = structuredClone(row)
+  added.values[5] = formatted('B')
+  rows.push({ values: [] }, added)
+  resume()
+  await Promise.all([started, manual, duplicate])
+  expect(read).toHaveBeenCalledTimes(2)
+  expect(service.orders.map(o => o.rowNumber)).toEqual([3, 5])
+  const good = service.snapshot
+  read.mockRejectedValueOnce(Error('offline'))
+  await expect(service.sync(true)).rejects.toThrow()
+  expect(service.snapshot.revision).toBeGreaterThan(good.revision)
+  expect(service.snapshot.state.status).toBe('error')
+  expect(service.snapshot.orders).toEqual(good.orders)
+  expect(service.snapshot.syncedAt).toBe(good.syncedAt)
+})
+
 it('only retries reads and refuses arbitrary ranges', async () => {
   const token = vi.fn(async () => 'test')
   const http = vi

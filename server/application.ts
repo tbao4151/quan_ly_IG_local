@@ -80,7 +80,7 @@ export function application(options: {
   route('/inbox', empty, () => agent.snapshot)
   route('/orders', empty, () => sheets.snapshot)
   route('/sync', empty, async () => {
-    await sheets.sync()
+    await sheets.sync(true)
     return sheets.snapshot
   })
   route('/test-sheets', sheetsSchema, (config) => sheets.test(config))

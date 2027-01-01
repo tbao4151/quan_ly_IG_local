@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { createLiveServices } from './live'
+import { acceptsOrders, createLiveServices } from './live'
 import { WebSpeechService } from './mock/localServices'
 
 it('fails closed until a live session exists and never exposes raw ranges', async () => {
@@ -56,4 +56,15 @@ it('never sends text to cloud voices or uses an implicit speech fallback', async
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('rejects stale HTTP and stream updates, accepting a new backend only on a snapshot', () => {
+  const current = { epoch: 'one', revision: 4, statusOptions: [], orders: [], syncedAt: null,
+    state: { status: 'idle' as const } }
+  expect(acceptsOrders(current, { ...current, revision: 2 }, false)).toBe(false)
+  expect(acceptsOrders(current, { ...current, revision: 5 }, false)).toBe(true)
+  const restarted = { ...current, epoch: 'two', revision: 0 }
+  expect(acceptsOrders(current, restarted, false)).toBe(false)
+  expect(acceptsOrders(current, restarted, true)).toBe(true)
+  expect(acceptsOrders(restarted, current, false)).toBe(false)
 })

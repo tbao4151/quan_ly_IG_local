@@ -18,8 +18,8 @@ const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF\u00AD]/g
 export function normalizeName(value: string | null | undefined): string {
   if (!value) return ''
   return value
-    .normalize('NFC')
     .replace(INVISIBLE, '')
+    .normalize('NFC')
     .replace(/[\s\u00A0]+/g, ' ')
     .trim()
     .toLocaleLowerCase('vi-VN')

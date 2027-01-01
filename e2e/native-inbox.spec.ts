@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
-import { mkdtempSync } from 'node:fs'
+import { DEFAULT_SHEETS_CONFIG } from '../src/domain/settingsRules'
+import { EXPECTED_HEADERS } from '../src/domain/sheetMapping'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -40,10 +42,20 @@ test('native panel requests one verified DOM click and never builds a composer',
   await context.route('**/*', route => route.request().url().startsWith(origin + '/direct/')
     ? route.fulfill({ contentType: 'text/html', body: markup })
     : route.abort())
+  const directory = mkdtempSync(join(tmpdir(), 'native-fixture-'))
+  mkdirSync(join(directory, 'config'))
+  writeFileSync(join(directory, 'config', 'initial.json'), JSON.stringify(DEFAULT_SHEETS_CONFIG))
+  const cell = (formattedValue: string) => ({ formattedValue })
+  const rows = [{ values: Object.values(EXPECTED_HEADERS).map(cell) }, { values: [] }]
+  let reads = 0
   const service = application({
-    directory: mkdtempSync(join(tmpdir(), 'native-fixture-')), port: 5298, root: 'dist', control: randomUUID(),
+    directory, port: 5298, root: 'dist', control: randomUUID(),
     localBrowser: { context, origin, native: true }, log: () => {},
-    grid: { read: async () => { throw Error() }, write: async () => { throw Error() } },
+    grid: { read: async () => {
+      reads++
+      return { sheets: [{ properties: { title: DEFAULT_SHEETS_CONFIG.tabName },
+        data: [{ startRow: 1, rowData: rows }] }] }
+    }, write: async () => { throw Error() } },
   })
   await service.app.listen({ port: 5298, host: '127.0.0.1' })
   try {
@@ -107,6 +119,23 @@ test('native panel requests one verified DOM click and never builds a composer',
     await expect(buyer('Buyer C')).toHaveAttribute('aria-current', 'true')
     await expect(source).toHaveURL(/\/t\/202\/$/)
     await expect.poll(chosen).toBe('Buyer C')
+    await expect(page.getByTestId('order-match-none')).toBeVisible()
+    const sync = page.getByTestId('btn-recheck-sheets-icon')
+    const detail = page.getByTestId('order-match-details')
+    const order = ['01/01/2027', '', '', 'Chưa làm', '', 'C1', '', '  BUYER   c ', 'First order'].map(cell)
+    rows.push({ values: order })
+    await sync.click()
+    await expect(detail).toContainText('First order')
+    await expect(buyer('Buyer C')).toContainText('Đã đặt hàng')
+    order[8] = cell('Edited order')
+    await sync.click()
+    await expect(detail).toContainText('Edited order')
+    expect(reads).toBe(2)
+    expect(service.sheets.orders[0].rowNumber).toBe(4)
+    rows.push({ values: order.map((value, i) => i === 5 ? cell('C2') : value) })
+    await sync.click()
+    await expect(page.getByTestId('order-match-ambiguous')).toBeVisible()
+    await expect(buyer('Buyer C')).toHaveAttribute('aria-current', 'true')
     await source.locator('textarea').fill('draft')
     await buyer('Buyer A').click()
     await expect(buyer('Buyer C')).toHaveAttribute('aria-current', 'true')
