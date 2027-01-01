@@ -40,7 +40,7 @@ export const COLUMN_MAP = {
   remark: 'U',
   accessoryCost: 'V',
   flowerCost: 'W',
-} as const satisfies Record<Exclude<keyof Order, 'id' | 'rowNumber'>, SheetColumn>
+} as const satisfies Record<Exclude<keyof Order, 'id' | 'rowNumber' | 'version' | 'allowedStatuses' | 'canPack' | 'remainingText'>, SheetColumn>
 
 /** Expected header texts on row 2 (used by Backend to validate the sheet before syncing). */
 export const EXPECTED_HEADERS: Record<SheetColumn, string> = {
