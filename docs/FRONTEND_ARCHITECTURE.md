@@ -19,11 +19,11 @@ flowchart TD
   Stores --> Domain
   Stores --> Registry
   Registry --> Interfaces
-  Interfaces -. "Hiện tại (isMock = true)" .-> Mock
-  Interfaces -. "Giai đoạn Backend (isMock = false)" .-> Real
+  Interfaces -. "Dev và test (isMock = true)" .-> Mock
+  Interfaces -. "Production (isMock = false)" .-> Real
 ```
 
-Không một component giao diện nào import trực tiếp từ `src/mocks/dataset.ts` (ngoại trừ `DemoToolsPopover` chỉ tồn tại ở chế độ `DEV`). Nhờ đó, Codex có thể thay thế toàn bộ `Mock*Service` bằng kết nối Backend thật thông qua `src/services/registry.ts` mà không cần viết lại bất kỳ màn hình nào.
+Không một component giao diện nào import trực tiếp từ `src/mocks/dataset.ts` (ngoại trừ `DemoToolsPopover` chỉ tồn tại ở chế độ `DEV`). Bản production dùng src/services/live.ts và src/app/workspace.ts nhận snapshot SSE, không seed dữ liệu demo hoặc chạy timer nhắc frontend. Registry thay thế toàn bộ `Mock*Service` bằng kết nối Backend thật thông qua `src/services/registry.ts` mà không cần viết lại bất kỳ màn hình nào.
 
 ---
 
@@ -97,4 +97,4 @@ Nhờ `InboxScreen` tính `ConversationView` trực tiếp từ `(inboxStore.con
   - Sidebar trái giữ gọn `118px` (`126px` ở màn hình `xl`).
   - Trong Hộp thư, `ResizeObserver` giới hạn tổng chiều rộng panel trái + panel phải để khung chat ở giữa luôn giữ tối thiểu `360px` ngay cả ở độ phân giải `1280×720` (tương đương màn hình Full HD phóng 150% trên Windows).
   - Trong Đơn hàng, `colgroup` của 12 cột được tính toán tổng độ rộng tối thiểu `< 1110px` giúp hiển thị đủ 12 cột không sinh thanh cuộn ngang ở `1280×720` mà vẫn giữ cỡ chữ `12.5px` rõ nét và cho phép cột `Mô tả`, `Thông tin` tự giãn rộng trên màn hình lớn.
-- **Chế độ Sáng / Tối:** Đồng bộ qua class `.dark` trên `<html>` ngay từ script inline trong `index.html` (tránh nháy sáng khi mở ứng dụng) và cập nhật tức thời khi chọn `Light Mode`, `Dark Mode` hoặc `Theo hệ thống`.
+- **Chế độ Sáng / Tối:** Đồng bộ qua class .dark khi store nhận theme. Bản production lấy cài đặt từ backend. Không dùng script inline.

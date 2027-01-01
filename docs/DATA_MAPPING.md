@@ -45,11 +45,11 @@ Tài liệu này mô tả chính xác cấu trúc bảng tính Google Sheets hi�
 
 ---
 
-## 3. Quy tắc bảo toàn cấu trúc Google Sheets khi Backend ghi dữ liệu
+## 3. Quy tắc đọc và cập nhật
 
-1. **Không thay đổi cấu trúc cột:** Không chèn cột mới (không thêm cột Instagram ID hay trạng thái CRM).
-2. **Chỉ ghi đơn lẻ vào 2 ô được phép (`WRITABLE_FIELDS` trong `src/domain/sheetMapping.ts`):**
-   - Ô `'<Tên tab>'!B<rowNumber>` khi người dùng tick/bỏ tick checkbox **Gói** (`USER_ENTERED` / boolean `true` hoặc `false`).
-   - Ô `'<Tên tab>'!D<rowNumber>` khi người dùng đổi dropdown **Tình trạng** (chuỗi nằm trong danh sách Data Validation của cột D).
-3. **Không bao giờ gọi `update` cả dòng `A..W`** vì thao tác ghi cả dòng sẽ phá hủy công thức ở cột `E` (`Day`), cột `R` (`Còn lại`), các định dạng tiền tệ và vùng ô gộp ở cột `A`.
-4. **Kiểm tra lệch dòng trước khi ghi:** Trước khi ghi vào `rowNumber`, Backend nên đọc nhanh hoặc kiểm tra lại giá trị định danh (`Mã đơn` cột F hoặc `Tên khách` cột H tại `rowNumber`) để chắc chắn dòng không bị dịch chuyển do người dùng vừa chèn/xóa dòng trực tiếp trên Google Sheets. Nếu lệch dòng, tìm lại theo `Mã đơn` (cột F) rồi mới ghi.
+Đọc A2:W qua spreadsheets.get có field mask. formattedValue giữ chuỗi hiển thị của ô tương ứng với FORMATTED_VALUE. Đọc thêm effectiveValue cho số, ngày, giờ và checkbox. Dùng remainingText ở R cho từng đơn. Không suy ra R từ các cột khác. Đối chiếu đủ 23 tiêu đề. Sau khi kiểm tra tab thật, cho phép thêm các nhãn ngắn đúng vị trí H (Tên), J (Ngày), K (Giờ), T (Nội dung), V (Vốn (Phụ kiện)), W (Vốn (Hoa)). Không tự đổi cột theo tên. D dùng lựa chọn thực tế của từng ô. Tránh nhắc giao nếu J trống. Không lấy tên ở L thay cho H.
+
+- Thứ tự từ Sheets, forward-fill ngày gộp A, bỏ dòng trống. Mã trùng chặn đồng bộ, giữ cache cũ ở chế độ chỉ đọc. Dòng thiếu mã không được ghi hoặc xác nhận cọc.
+- API /order chỉ nhận id, version, field và value. Đọc lại trước khi ghi, tìm đúng mã F, kiểm tra toàn bộ nội dung nghiệp vụ và cấu hình. Nếu chèn dòng nhưng đơn không đổi, dùng vị trí mới. Nếu đơn bị sửa hoặc mất, từ chối.
+- packed chỉ nhận boolean tại B với validation BOOLEAN chuẩn. status tại D chỉ nhận lựa chọn ONE_OF_LIST của chính ô đó. Không fallback dữ liệu giả hoặc suy đoán giá trị vùng tham chiếu. Từ chối ô gộp hoặc ô có công thức. Dùng values.update RAW đúng một ô rồi đọc lại. Không ghi Q hay R, không cập nhật định dạng và validation.
+- Không có giao dịch nguyên tử giữa đọc và ghi. Khi báo chưa xác minh, kiểm tra Sheets trực tiếp trước khi gửi thay đổi khác. Không tự động retry ghi.

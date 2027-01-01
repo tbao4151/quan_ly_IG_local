@@ -1,67 +1,31 @@
-# Báo cáo Kiểm thử Giao diện & Nghiệp vụ — Flower CRM (`TEST_REPORT.md`)
+# Báo cáo kiểm thử Flower CRM
 
-Ngày thực hiện: `01/01/2027`  
-Nhánh phát triển: `feature/frontend-ui`  
-Môi trường thực thi: Windows (Node.js `v24.15.0`, npm `11.12.1`, Google Chrome Desktop)
+Ngày 01/01/2027, Windows, Node 24.15.0, npm 11.12.1, Chrome cài trên máy. Bản gốc dabf490 có 12 Vitest và 6 Playwright. Không xóa bài gốc.
 
----
+## Kết quả đã chạy
 
-## 1. Tóm tắt kết quả các lệnh kiểm tra tiêu chuẩn
-
-| Lệnh kiểm tra | Công cụ | Kết quả | Ghi chú |
-|---|---|---|---|
-| `npm run typecheck` | TypeScript `5.9` (`strict: true`) | **PASS** (0 lỗi) | Không sử dụng `any`, bật `noUnusedLocals` & `noUnusedParameters` |
-| `npm run lint` | ESLint `10` + `react-hooks` `7` | **PASS** (0 lỗi, 0 cảnh báo) | Cấm `window.alert/confirm/prompt`, kiểm tra bất biến React hooks |
-| `npm run test` | Vitest `5` + Testing Library | **PASS** (`12/12` bài kiểm thử) | `8` domain unit tests + `4` luồng tương tác liên màn hình |
-| `npm run build` | Vite `8` | **PASS** | Đóng gói sạch vào `dist/`, loại bỏ hoàn toàn `DemoTools` khỏi production |
-| `npm run test:e2e` | Playwright `1.66` (Chromium/Chrome) | **PASS** (`6/6` bài E2E) | Kiểm thử trực tiếp trên trình duyệt thật qua 5 độ phân giải laptop |
-| `run.bat --check` | Windows Batch + PowerShell | **PASS** | Tự nhận diện Node.js, `node_modules` và đường dẫn `chrome.exe` |
-
----
-
-## 2. Chi tiết kiểm thử chức năng và nghiệp vụ
-
-| Hạng mục yêu cầu | Kịch bản kiểm thử | Trạng thái |
+| Phép thử | Kết quả | Phạm vi |
 |---|---|---|
-| Điều hướng 4 màn hình | Sidebar chỉ có đúng 4 mục (`Hộp thư`, `Đơn hàng`, `Thông báo`, `Cài đặt`), mặc định mở `Hộp thư`, không có module ngoài phạm vi (`Khách hàng`, `Lịch giao hàng`...), không có nút đổi bố cục rộng/thường. | **Đạt** |
-| Phân loại hội thoại | Tính số lượng và lọc chính xác theo 4 nhóm ưu tiên (`Đã đặt hàng`, `Khách hàng mới`, `Chưa phản hồi`, `Hậu mãi`); khách vừa có đơn đang xử lý vừa có đơn cũ đã giao được ưu tiên xếp vào `Đã đặt hàng`. | **Đạt** |
-| Gửi tin nhắn mô phỏng | Hỗ trợ gửi tin nhắn văn bản bằng phím `Enter` (`Shift + Enter` xuống dòng), chèn mẫu trả lời nhanh và đính kèm hình ảnh mô phỏng; cập nhật tức thời khung chat và dòng tóm tắt bên trái. | **Đạt** |
-| Đánh dấu chưa đọc | Nút `Đánh dấu chưa đọc` kích hoạt `InboxService.markAsUnread` (tương ứng `Mark as unread` gốc của Instagram), hiện chấm xanh chưa đọc và không bị tự xóa ngay sau khi bấm. | **Đạt** |
-| Chấp nhận tin nhắn chờ | Tab `Tin nhắn chờ / Spam` khóa ô trả lời kèm thông báo hướng dẫn; nhấn `Chấp nhận vào Chính` mở hộp thoại xác nhận và chuyển hội thoại sang `Chính`. | **Đạt** |
-| Chuyển Chính ↔ Chung | Chuyển khách từ `Chính` sang `Chung` và từ `Chung` về `Chính` đều qua hộp thoại xác nhận `ConfirmDialog` (không dùng `alert()`). | **Đạt** |
-| Xác nhận cọc | Khách ở `Chính` có 1 đơn hợp lệ với `Cọc > 0` (`Hoàng Long` — cọc `300.000 ₫`) hiển thị nút `Xác nhận đã cọc, chuyển Chung`; mở modal đối chiếu đơn & tiền cọc rồi mới chuyển sang `Chung`. Khách chưa cọc (`Tuấn Kiệt` — cọc `0 ₫`) không hiện nút này. | **Đạt** |
-| Đối chiếu tên khách hàng | Chuẩn hóa Unicode `NFC`/`NFD`, khoảng trắng thừa và hoa/thường theo tiếng Việt (`Khánh Linh`); không dùng tên người nhận cột L để đối chiếu; khách trùng nhiều đơn (`Trần Mai`) hiển thị trạng thái `Cần xác nhận đơn hàng thủ công` để chọn đơn. | **Đạt** |
-| Chọn ngày xem đơn hàng | Mặc định mở ngày hôm nay; nút `Ngày trước`, `Ngày sau`, `Hôm nay` và lịch `Chọn ngày` (có chấm xanh đánh dấu ngày có đơn) hoạt động chính xác. | **Đạt** |
-| Bảng Đơn hàng 12 cột | Hiển thị đúng 12 cột theo thứ tự `Gói \| Tình trạng \| Tên \| Mô tả \| Giờ \| Thông tin \| Ship \| Giá \| Tiền ship \| Cọc \| Còn lại \| Note`; giữ nguyên thứ tự dòng từ Sheets, giữ nguyên toàn bộ các dòng trong cột `Thông tin` và giữ nguyên giá trị `Còn lại` (cột R). | **Đạt** |
-| Checkbox Gói & Tình trạng | Tick trực tiếp cột `Gói` (`B<row>`) và đổi dropdown `Tình trạng` (`D<row>`); khi đổi đơn sang `Đã giao`, bộ đếm `Hậu mãi` bên `Hộp thư` tăng ngay lập tức. | **Đạt** |
-| Xem và sao chép Note | Dòng có `Note = No` chỉ hiển thị `No`; dòng có Note khác `No` hiển thị loại Note + nút `Xem nội dung`, mở modal đầy đủ cột T kèm nút `Sao chép`. | **Đạt** |
-| Mở đường dẫn Apps Script | Nút `Tạo đơn hàng` mở đúng URL Google Apps Script cấu hình sẵn; khi xóa URL trong `Cài đặt`, nút `Tạo đơn hàng` mở hộp thoại hướng dẫn người dùng vào `Cài đặt` (không tạo form nhập đơn nội bộ). | **Đạt** |
-| Thông báo & Giọng nói | Lọc theo 5 loại thông báo, đánh dấu đã đọc, xóa lịch sử có xác nhận, điều hướng tới hội thoại/đơn hàng liên quan, đọc thử 5 mẫu câu tiếng Việt chuẩn (có tùy chọn đọc kèm nội dung tin nhắn). | **Đạt** |
-| Lưu cấu hình & Theme | Lưu cấu hình Google Sheets (mặc định tab `T12_26`), mốc nhắc việc và chế độ `Light Mode` / `Dark Mode` / `Theo hệ thống` bền vững qua `localStorage` sau khi tải lại trang. | **Đạt** |
+| npm run typecheck, npm run lint, npm run build | Qua | TypeScript strict, ESLint, dist và dist-ssr |
+| npm run test | 44/44 | 8 domain, 4 workflow frontend, 3 service client, 3 HTTP và hàng đợi, 14 Sheets, 10 Chrome DOM, 2 API và nhắc |
+| npm run test:e2e | 8/8 | 6 bài frontend cũ và 2 bài qua bản production trên loopback |
+| npm audit và npm audit --omit=dev | 0 cảnh báo | Không có kết luận an toàn tuyệt đối. npm báo node-domexception cũ qua phụ thuộc gián tiếp |
+| GitHub Actions | [Qua ở 1ff68c6](https://github.com/tbao4151/quan_ly_IG_local/actions/runs/53125308754) | Ubuntu Node 24, Chromium, không dùng tài khoản thật |
+| Windows | Qua các lệnh đã thử | run.bat, chạy lại cùng PID, --check, --stop, --dev. Chrome App Mode và Agent tách profile. DPAPI mã hóa và giải mã đúng chuỗi thử |
+| Speech | Nhận end trong cửa sổ thu nhỏ | Microsoft An local trên Chrome Windows. Chưa xác nhận âm lượng hoặc độ rõ qua loa |
+| Instagram thật | Dừng ở login_required | Cần đăng nhập và kiểm tra khả năng tài khoản |
+| Google thật | Đọc thành công | DPAPI, xác thực, tiêu đề dạng ngắn, mã duy nhất, ngày nhận, giá trị R, vùng gộp A, validation B/D và trạng thái đã kết nối trên UI. Không ghi bảng thật |
 
----
+## Bằng chứng theo luồng
 
-## 3. Kiểm thử hiển thị trên các kích thước màn hình Laptop
+- Bốn màn hình, 12 cột, chọn thủ công, gửi mô phỏng, chuyển hộp thư, xác nhận cọc, Note, Apps Script chặn bằng fixture, chỉnh giọng, cài đặt và theme. Kiểm tra kích thước 1920×1080, 1536×864, 1440×900, 1366×768 và 1280×720. Không kiểm tra trực quan bằng dữ liệu khách thật.
+- e2e/production.spec.ts chạy UI đã build với Fastify thật và SQLite tạm. Grid giả có metadata, kiểm tra đúng B3, D3, XSS trong Note, mất mạng, khóa chỉnh sửa, SSE sau restart, cấu hình sau reload. Không khởi động Agent bên ngoài.
+- e2e/browser-workflow.spec.ts dùng ba tab HTML localhost, quan sát preview, mở bằng thao tác người dùng, mốc xem, gửi text dưới dạng chữ, unread, cảnh báo, đóng và phục hồi tab. Các bài server/instagram.test.ts kiểm nhãn song ngữ, DOM mơ hồ, đổi người nhận, bản nháp, thiếu xác nhận, chuyển thư mục và kiểm tra ảnh. Chưa gửi ảnh trên Instagram.
+- server/sheets.test.ts kiểm lệch dòng, ngày gộp, tiền, validation thay đổi, ô công thức, ô gộp, trùng mã, tab sai, mất dòng, thay đổi cọc, 401/429/503 và không thử lại ghi. Đối chiếu thêm cấu trúc thật ở chế độ chỉ đọc, không sao chép dữ liệu khách vào fixture.
+- server/core.test.ts, application.test.ts và live.test.ts kiểm Host, Origin, Sec-Fetch-Site, khóa phiên, Content-Type, kích thước, schema, URL, đường dẫn, tham số SQL, lệnh trùng, timeout, metadata, khởi động lại, quyền điều khiển, giọng local và không fallback mẫu. Payload lớn có thể bị ngắt TCP trước khi client nhận 413. Bài inject kiểm mã 413 tại Fastify.
+- Đã kiểm tra license khai báo trong lockfile. Chỉ fsevents tùy chọn có cờ install script. Không phát hiện tệp thông tin xác thực trong danh sách tệp theo dõi và các mẫu bí mật đã quét. Đây không phải kiểm toán toàn bộ lịch sử bằng tay.
+- Chạy thêm bộ domain và application với TZ=UTC. Đã sửa lỗi ngày giờ do runner Ubuntu khác múi giờ Việt Nam. Kết quả 10 bài tại thời điểm sửa đều qua.
 
-Đã kiểm thử tự động bằng Playwright kết hợp chụp ảnh kiểm tra trực quan (visual audit) trên cả 5 độ phân giải mục tiêu:
+## Giới hạn
 
-| Kích thước Viewport | Tỷ lệ Windows Scaling tương đương | Cuộn trang ngoài | Độ rộng Sidebar | Khung nhập chat | Bảng Đơn hàng 12 cột |
-|---|---|---|---|---|---|
-| `1920 × 1080` | 15.6" Full HD @ `100%` | Không (`0px`) | `128px` | Hiển thị trọn vẹn dưới đáy | Không cuộn ngang (`0px`) |
-| `1536 × 864` | 15.6" Full HD @ `125%` | Không (`0px`) | `128px` | Hiển thị trọn vẹn dưới đáy | Không cuộn ngang (`0px`) |
-| `1440 × 900` | Laptop 16:10 | Không (`0px`) | `128px` | Hiển thị trọn vẹn dưới đáy | Không cuộn ngang (`0px`) |
-| `1366 × 768` | Laptop HD phổ thông | Không (`0px`) | `128px` | Hiển thị trọn vẹn dưới đáy | Không cuộn ngang (`0px`) |
-| `1280 × 720` | 15.6" Full HD @ `150%` | Không (`0px`) | `128px` | Hiển thị trọn vẹn dưới đáy | Không cuộn ngang (`0px`) |
-
-### Các tinh chỉnh UI đã phát hiện và khắc phục qua kiểm thử trực tiếp trên trình duyệt:
-1. **Sidebar (`128px`):** Cân chỉnh chiều rộng `128px` (trong ngưỡng `110–130px`) để cả 4 nhãn `Hộp thư`, `Đơn hàng`, `Thông báo`, `Cài đặt` cùng số lượng badge hiển thị trọn vẹn không bị cắt dấu `...` ở mọi độ phân giải.
-2. **Header khung chat Hộp thư:** Đổi từ chiều cao cứng `h-12` sang `min-h-12 py-1.5` và rút gọn nhãn phụ ở màn hình nhỏ để khi xuất hiện dòng cảnh báo `"Đã xem nhưng chưa phản hồi..."` ở `1280×720`, tên khách hàng và huy hiệu hộp thư không bị chật.
-3. **Tab `Tin nhắn chờ / Spam`:** Cân đối tỉ lệ `flex` của 4 tab nguồn hộp thư để nhãn `Tin nhắn chờ / Spam` cùng huy hiệu số tin chưa đọc hiển thị thoáng trong panel trái `268px`.
-4. **Khung chọn mẫu đọc thử trong Cài đặt:** Bổ sung `min-w-0 flex-1` cho dropdown chọn mẫu để nút `Đọc thử` luôn nằm gọn bên trong viền thẻ cấu hình ở `1366×768`.
-
----
-
-## 4. Giới hạn hiện tại (theo đúng phạm vi giai đoạn Frontend)
-
-- Dữ liệu hội thoại Instagram, dữ liệu dòng Google Sheets và trạng thái 3 tab Chrome Browser Agent hiện chạy qua **Mock Services** (`isMock: true`). Giao diện luôn ghi rõ trạng thái mô phỏng, không báo kết nối thật giả tạo.
-- Giọng đọc tiếng Việt sử dụng Web Speech API có sẵn của trình duyệt Chrome trên Windows (chất lượng giọng đọc phụ thuộc gói giọng nói tiếng Việt cài trên máy Windows, ví dụ *Microsoft An*).
+Đo chạy liên tục trong [báo cáo hiệu năng](PERFORMANCE_REPORT.md). Chưa thử lỗi vật lý hết đĩa, mất điện, sleep/resume thật, hết hạn tài khoản thật hoặc xung đột ghi đồng thời trên Google. Không kiểm thử tấn công dịch vụ ngoài. Không có quyền gửi tin, sửa hội thoại hay sửa đơn thật cho QA.

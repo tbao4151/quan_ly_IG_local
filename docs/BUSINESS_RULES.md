@@ -1,5 +1,11 @@
 # Quy tắc Nghiệp vụ — Flower CRM
 
+## Khi dùng backend thật
+
+Chỉ ghi mốc xem khi quan sát chuyển trạng thái và xác minh tin đến trong hội thoại mở. Đây là thời điểm quan sát, không suy đoán giờ trên thiết bị khác. Đánh dấu chưa đọc giữ mốc cũ của cùng tin. Tin đi hủy điều kiện chờ. Không mở hội thoại đầu tiên khi khởi động. Khi nhiều đơn đang xử lý trùng tên, lựa chọn thủ công chỉ dùng để xem, nút xác nhận cọc vẫn khóa. Backend đọc lại Sheets trước khi kích hoạt chuyển Chung và kiểm tra cả phiên bản đơn. Chuyển thủ công qua hộp thoại riêng không ghi cọc.
+
+Baseline đầu chỉ ghi dấu vết. Khi có tin mới đủ dữ liệu, lịch sử lưu tên và thông báo rút gọn. Chỉ chuyển preview sang hàng đợi đọc khi người dùng cho phép. Mốc giao tính theo ngày J và giờ K tại Việt Nam. Không phát bù hàng loạt sau khi máy ngủ. Khi nguồn lỗi hoặc thiếu thời gian, có thể bỏ lỡ nhắc.
+
 Tài liệu này định nghĩa chính xác các quy tắc nghiệp vụ đã được cài đặt tại `src/domain/` và kiểm thử tự động trong `src/domain/__tests__/domain.test.ts`. Backend phải giữ nguyên các quy tắc này khi thay thế mock services.
 
 ---
@@ -53,7 +59,7 @@ Cửa hàng chỉ lưu **tên hiển thị Instagram** ở **cột H (`Tên khá
 
 ### Quy tắc chọn đơn khi có nhiều dòng khớp tên (`matchOrdersForName`)
 - **Tuyệt đối không** đối chiếu bằng tên người nhận trong cột L (`Thông tin`).
-- Nếu người dùng đã chọn liên kết đơn thủ công (`manualLinks[conversationId]`) và đơn đó vẫn tồn tại, ưu tiên dùng đơn đã chọn.
+- Chỉ ưu tiên lựa chọn thủ công còn khớp tên và còn phù hợp. Không để liên kết đơn cũ lấn át đơn đang xử lý.
 - Nếu có **đúng 1** đơn đang xử lý khớp tên → tự động liên kết (`status: 'matched'`).
 - Nếu có **từ 2 đơn đang xử lý trở lên** khớp tên → trả về `status: 'ambiguous'`, hiển thị danh sách các đơn ứng viên để nhân viên chọn thủ công. **Tuyệt đối không tự chọn ngẫu nhiên.**
 - Nếu không có đơn đang xử lý: có đúng 1 đơn `Đã giao` → `matched` (nhóm `Hậu mãi`); có nhiều đơn `Đã giao` → `ambiguous`.
@@ -70,7 +76,7 @@ Cửa hàng chỉ lưu **tên hiển thị Instagram** ở **cột H (`Tên khá
 Quy trình:
 - Hệ thống **không bao giờ tự động chuyển khách sang `Chung`** chỉ vì phát hiện `Cọc > 0`.
 - Khi nhân viên nhấn nút, mở hộp thoại xác nhận tóm tắt thông tin đơn hàng, mẫu hoa, giờ nhận, số tiền cọc và số tiền còn lại.
-- Chỉ sau khi nhân viên nhấn xác nhận trong hộp thoại, hệ thống mới gọi `InboxService.moveToGeneral(conversationId)` và cập nhật danh sách hội thoại ngay lập tức.
+- Chỉ sau khi nhân viên nhấn xác nhận trong hộp thoại, hệ thống mới gọi `InboxService.moveToGeneral(conversationId, order)` và cập nhật danh sách hội thoại ngay lập tức.
 
 Các thao tác chuyển hộp thư khác (`Chấp nhận vào Chính`, `Chuyển sang Chung`, `Chuyển về Chính`) đều phải qua hộp thoại xác nhận (`ConfirmDialog`). Nút **`Đánh dấu chưa đọc`** tương ứng trực tiếp với thao tác `Mark as unread` gốc của Instagram.
 

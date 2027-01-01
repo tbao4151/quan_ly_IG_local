@@ -10,7 +10,7 @@ Ngày 01/01/2027 trên Windows, Node 24.15.0, npm 11.12.1. Nhánh feature/backen
 | 3–5 | ae608aa đã push. Một profile Chrome riêng, nhận diện DOM, watch, hàng đợi và xác minh. 36 Vitest gồm 9 ca Chrome fixture, 6 E2E qua. Chrome sạch vào Direct thực sự chuyển sang đăng nhập. | Cần người dùng đăng nhập và xác nhận DOM tài khoản. Không gửi, chuyển hộp thư hay mở hội thoại thật để thử |
 | 6–7 | 2c3eccb đã push. 40 Vitest và 6 E2E qua, có test phiên HTTP, SSE, SQLite, lời nhắc, TTS. | Đã bổ sung E2E production và khôi phục kết nối |
 | 8 | run.bat --check, mở và mở lại với cùng PID, nhận login_required thật, --stop đóng hai profile riêng, port chỉ 127.0.0.1. 10,77 giây gồm build, 2,64 giây khi đã build. | Đã qua E2E production |
-| 9–10 | Chạy thử độ ổn định bằng server/soak.ts, xem .tmp/metrics.log trên máy. | QA, tài liệu, PR |
+| 9–10 | 30 phút 8 giây fixture, 360 khóa lệnh, 1 thông báo. 44 Vitest, 8 E2E, npm audit, build và tài liệu. [PR nháp #2](https://github.com/tbao4151/quan_ly_IG_local/pull/2) dựa trên feature/frontend-ui. | Chờ xác minh tài khoản và quyền thao tác thật. Không merge |
 
 5290784 đã push launcher. --dev trả HTTP 200 tại 5276 và thoát bằng q. Hai E2E mới kiểm tra bản production qua HTTP và 3 tab fixture localhost. Quan sát Microsoft An là giọng local của Chrome Windows.
 
@@ -20,4 +20,12 @@ GitHub Actions của 2c3eccb phát hiện test giao hoa sai khi máy chạy UTC.
 
 Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do người dùng cấp trong lúc QA. Đọc Google Sheets thật phát hiện tiêu đề rút gọn tại H, J, K, T, V, W. Bổ sung đối chiếu đúng vị trí và test từ chối đổi H thành cột thông tin người nhận. Xác nhận metadata B BOOLEAN, D ONE_OF_LIST và có vùng gộp A. Không sửa cấu trúc, không ghi thử trên file thật.
 
-Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Cần cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.
+8a15ed6 đã push. API đọc thật và UI production đã kết nối. Đối chiếu đủ mã riêng biệt, ngày nhận, cột R và dropdown D. Có ô giờ K trống hoặc không chuẩn, không tạo lịch nhắc cho các ô đó. Không lưu số liệu cá nhân. Máy đã có file DPAPI. Chưa xác minh quyền ghi. Xem [báo cáo kiểm thử](TEST_REPORT.md) và [đo hiệu năng](PERFORMANCE_REPORT.md).
+
+## Tiếp tục sau khi cấp quyền
+
+1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
+2. Chỉ xác nhận trạng thái từng nguồn sau đăng nhập. Nếu thiếu selector, tạo DOM fixture đã loại dữ liệu riêng rồi bổ sung nhận diện có kiểm tra.
+3. Chờ ủy quyền riêng trước khi thử bất kỳ hành động làm đổi trạng thái hội thoại, gửi tin hoặc ghi Sheets. Ưu tiên tài khoản và bảng thử. Không đánh dấu sẵn sàng vận hành trước các bước này.
+
+Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Đối với máy mới, cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.
