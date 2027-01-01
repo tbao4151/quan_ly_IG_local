@@ -37,6 +37,10 @@ Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do ng
 - Kiểm tra trực tiếp 5 dòng Chính, 5 Chung, 1 Chờ chưa đọc. CRM khớp 11/11 dòng về tên, preview, thời gian tương đối và trạng thái đọc. Đối chiếu 126 đơn cho 3 khớp, 1 mơ hồ và 7 không khớp. Không ghi dữ liệu thật. Typecheck, lint, build, 61 Vitest, 8 E2E qua. npm audit không có cảnh báo. Xem [báo cáo](TEST_REPORT.md).
 - Dòng thiếu mã hội thoại chỉ có thể xem trước và đối chiếu tên. Không tạo mã Instagram giả hoặc dùng tên để gửi tin. Chưa thử thao tác trong hội thoại thật. Chỉ xem xét mở một hội thoại thử sau khi chủ shop đồng ý vì thao tác đó có thể đánh dấu đã xem.
 
+## Nhánh thử nghiệm Chrome Windows
+
+Bắt đầu từ 2b6dbf4. Trước thay đổi, 61 Vitest, 8 E2E, build, typecheck, lint và audit qua. `node scripts/native/probe.mjs` kiểm tra hai hồ sơ Chrome dùng một lần với HTML cục bộ ở DPI 120. SetParent tạo được quan hệ con nhưng liên kết vòng đời cửa sổ và có rủi ro khi DPI khác nhau. Chọn thử ghép cửa sổ độc lập. Chrome tự nới 560 px thành 643 px. Với 800 × 700 và 680 × 470, tọa độ sau di chuyển khớp, hit-test trúng Chrome khi host có focus. Có thể khôi phục rect và style. Dữ liệu giả qua các bài nhập chữ có dấu, phím, cuộn, chọn tệp. Cần kiểm tra tiếp quản lý foreground, modal, kích thước tối thiểu và phiên thật.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
