@@ -3,6 +3,14 @@ import type { AppSettings, NotificationType, NotificationTypeSettings } from '@/
 export const DEFAULT_UNANSWERED_MINUTES = 5
 export const DEFAULT_DELIVERY_REMINDERS = [30, 15, 5]
 
+export const DEFAULT_SHEETS_CONFIG = {
+  sheetUrl:
+    'https://docs.google.com/spreadsheets/d/1QPXlZgk5rWOo4wEYvsHY9-gbzQc2CmrUqL6hWkHY3yQ/edit?usp=sharing',
+  tabName: 'T12_26',
+  appsScriptUrl:
+    'https://script.google.com/macros/s/AKfycbzMq-G9KeQHg4tDDFuZybgBpE7ykmfIaNgFNAPgwrLjEJrtADR-on2vSnbAKpAipJu_/exec',
+} as const
+
 const allTypes = (value: NotificationTypeSettings): Record<NotificationType, NotificationTypeSettings> => ({
   ordered_message: { ...value },
   consulting_message: { ...value },
@@ -14,7 +22,11 @@ const allTypes = (value: NotificationTypeSettings): Record<NotificationType, Not
 export function createDefaultSettings(): AppSettings {
   return {
     version: 1,
-    sheets: { sheetUrl: '', tabName: '', appsScriptUrl: '' },
+    sheets: {
+      sheetUrl: DEFAULT_SHEETS_CONFIG.sheetUrl,
+      tabName: DEFAULT_SHEETS_CONFIG.tabName,
+      appsScriptUrl: DEFAULT_SHEETS_CONFIG.appsScriptUrl,
+    },
     speech: { enabled: true, voiceURI: '', volume: 0.9, rate: 1, readMessageContent: false },
     notificationTypes: allTypes({ notify: true, speak: true }),
     reminders: {

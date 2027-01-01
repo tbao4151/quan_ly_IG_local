@@ -22,7 +22,12 @@ import {
   computeDueUnansweredReminders,
 } from '../notificationRules'
 import { cellAddress, EXPECTED_HEADERS, mapSheetRows, validateHeaders } from '../sheetMapping'
-import { createDefaultSettings, normalizeSettings, validateSettings } from '../settingsRules'
+import {
+  createDefaultSettings,
+  DEFAULT_SHEETS_CONFIG,
+  normalizeSettings,
+  validateSettings,
+} from '../settingsRules'
 import { createMockInbox, createMockSheetRows } from '@/mocks/dataset'
 
 const FIXED_NOW = new Date('2027-01-01T10:00:00+07:00')
@@ -175,6 +180,10 @@ describe('settingsRules', () => {
     const defaults = createDefaultSettings()
     expect(defaults.reminders.unansweredMinutes).toBe(5)
     expect(defaults.reminders.deliveryReminderMinutes).toEqual([30, 15, 5])
+    expect(defaults.sheets.sheetUrl).toBe(DEFAULT_SHEETS_CONFIG.sheetUrl)
+    expect(defaults.sheets.tabName).toBe('T12_26')
+    expect(defaults.sheets.appsScriptUrl).toBe(DEFAULT_SHEETS_CONFIG.appsScriptUrl)
+    expect(validateSettings(defaults)).toEqual({})
 
     const normalized = normalizeSettings({ theme: 'dark', reminders: { unansweredMinutes: -3, deliveryReminderMinutes: [15, 30, 15] } })
     expect(normalized.theme).toBe('dark')

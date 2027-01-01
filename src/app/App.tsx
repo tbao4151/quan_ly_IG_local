@@ -3,6 +3,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { InboxScreen } from '@/features/inbox'
 import { OrdersScreen } from '@/features/orders'
 import { NotificationsScreen } from '@/features/notifications'
+import { SettingsScreen } from '@/features/settings'
 import {
   useAgentStore,
   useInboxStore,
@@ -66,9 +67,7 @@ export function App() {
       ) : activeScreen === 'notifications' ? (
         <NotificationsScreen />
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-xs text-slate-500">
-          Màn hình đang chọn: {activeScreen}
-        </div>
+        <SettingsScreen />
       )}
     </AppShell>
   )
