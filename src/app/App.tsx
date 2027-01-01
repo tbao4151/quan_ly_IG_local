@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
+import { DemoToolsPopover } from '@/components/shared/DemoToolsPopover'
 import { InboxScreen } from '@/features/inbox'
 import { OrdersScreen } from '@/features/orders'
 import { NotificationsScreen } from '@/features/notifications'
@@ -14,6 +15,10 @@ import {
   applyThemeToDom,
 } from '@/stores'
 import { getServices } from '@/services/registry'
+import { getNow, onTimeOffsetChange } from '@/utils/clock'
+
+const SHOW_DEMO_TOOLS =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_TOOLS === 'true'
 
 export function App() {
   const activeScreen = useNavigationStore((s) => s.activeScreen)
@@ -52,14 +57,23 @@ export function App() {
       useAgentStore.getState().applyState(state)
     })
 
+    const reminderTimer = window.setInterval(() => {
+      void useNotificationsStore.getState().evaluateReminders(getNow(), { speak: true })
+    }, 30_000)
+    const unsubClock = onTimeOffsetChange(() => {
+      void useNotificationsStore.getState().evaluateReminders(getNow(), { speak: false })
+    })
+
     return () => {
       unsubInbox()
       unsubAgent()
+      unsubClock()
+      window.clearInterval(reminderTimer)
     }
   }, [])
 
   return (
-    <AppShell>
+    <AppShell sidebarFooter={SHOW_DEMO_TOOLS ? <DemoToolsPopover /> : undefined}>
       {activeScreen === 'inbox' ? (
         <InboxScreen />
       ) : activeScreen === 'orders' ? (

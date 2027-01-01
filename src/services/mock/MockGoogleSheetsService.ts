@@ -54,4 +54,8 @@ export class MockGoogleSheetsService implements GoogleSheetsService {
   getLastSyncAt(): string | null {
     return this.lastSyncAt
   }
+
+  demoFailNextRead(): void {
+    this.failNextRead = true
+  }
 }

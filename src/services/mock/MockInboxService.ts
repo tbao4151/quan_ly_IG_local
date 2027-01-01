@@ -139,4 +139,8 @@ export class MockInboxService implements InboxService {
   listConversationsSync(): Conversation[] {
     return clone(this.data.conversations)
   }
+
+  demoFailNextSend(): void {
+    this.failNextSend = true
+  }
 }
