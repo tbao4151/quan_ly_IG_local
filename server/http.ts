@@ -1,5 +1,5 @@
 import Fastify from 'fastify'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join, extname } from 'node:path'
 import type { ServerResponse } from 'node:http'
@@ -85,7 +85,11 @@ export function localHttp(port: number, root: string, control: string, stop: () 
     )
       return r.code(403).send({ error: 'Mất phiên. Tải lại CRM.' })
   })
-  app.get('/health', async () => ({ app: 'FlowerCRM', pid: process.pid }))
+  app.get('/health', async () => ({
+    app: 'FlowerCRM',
+    pid: process.pid,
+    proof: createHash('sha256').update(control).digest('hex'),
+  }))
   app.get('/*', async (req, r) => {
     const file = req.url === '/' ? 'index.html' : req.url.slice(1)
     if (file !== 'index.html' && file !== 'favicon.svg' && !/^assets\/[\w.-]+\.(js|css|woff2)$/.test(file))
