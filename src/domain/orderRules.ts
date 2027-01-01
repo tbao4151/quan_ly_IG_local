@@ -110,6 +110,22 @@ export function parseRecipientInfo(info: string): RecipientInfo {
   return { name, phone, address: rest.join(', '), lines }
 }
 
+/** Exact 12 columns displayed in the Orders table (Section 7.2), in strict order. */
+export const ORDER_TABLE_COLUMNS = [
+  'Gói',
+  'Tình trạng',
+  'Tên',
+  'Mô tả',
+  'Giờ',
+  'Thông tin',
+  'Ship',
+  'Giá',
+  'Tiền ship',
+  'Cọc',
+  'Còn lại',
+  'Note',
+] as const
+
 export function isPickupMethod(method: string): boolean {
   const s = fold(method)
   return s.includes('tự') || s.includes('lấy') || s.includes('pickup')

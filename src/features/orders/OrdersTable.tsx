@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { Package } from 'lucide-react'
 import type { Order, OrderStatus, StatusTone } from '@/types'
-import { hasNote, isCancelledOrder, isPickupMethod, statusTone } from '@/domain/orderRules'
+import {
+  hasNote,
+  isCancelledOrder,
+  isPickupMethod,
+  ORDER_TABLE_COLUMNS,
+  statusTone,
+} from '@/domain/orderRules'
 import { EmptyState, ErrorState } from '@/components/shared'
 import {
   Badge,
@@ -16,25 +22,6 @@ import {
 } from '@/components/ui'
 import { formatMoney } from '@/utils/format'
 import { cn } from '@/utils/cn'
-
-/**
- * Exact 12 columns required by section 7.2, in exact order.
- * Do NOT add or reorder columns.
- */
-export const ORDER_TABLE_COLUMNS = [
-  'Gói',
-  'Tình trạng',
-  'Tên',
-  'Mô tả',
-  'Giờ',
-  'Thông tin',
-  'Ship',
-  'Giá',
-  'Tiền ship',
-  'Cọc',
-  'Còn lại',
-  'Note',
-] as const
 
 const STATUS_TRIGGER_STYLE: Record<StatusTone, string> = {
   slate:
