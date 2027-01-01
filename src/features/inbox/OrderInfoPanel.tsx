@@ -142,7 +142,7 @@ export function OrderInfoPanel({
               <p className="mt-1 leading-relaxed">
                 Có <strong>{view.match.candidates.length}</strong> đơn trên Google Sheets trùng tên
                 khách <strong>&ldquo;{view.conversation.displayName}&rdquo;</strong> (cột H).{' '}
-                {view.conversation.readOnly
+                {view.conversation.readOnly && !view.conversation.nativeThreadId
                   ? 'Cần mã hội thoại để lưu liên kết đơn.'
                   : 'Chọn đúng đơn tương ứng với hội thoại này:'}
               </p>
@@ -172,10 +172,9 @@ export function OrderInfoPanel({
                     variant="primary"
                     size="sm"
                     className="mt-2 w-full"
-                    disabled={view.conversation.readOnly}
+                    disabled={view.conversation.readOnly && !view.conversation.nativeThreadId}
                     onClick={() => {
                       onSelectManualOrder(cand.id)
-                      toast.success('Đã liên kết đơn hàng đã chọn với hội thoại.')
                     }}
                   >
                     <Check className="h-3.5 w-3.5" />

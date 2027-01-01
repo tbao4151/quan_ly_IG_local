@@ -55,7 +55,7 @@ export function buildConversationView(
   now: Date,
   unansweredThreshold: number,
 ): ConversationView {
-  const match = matchOrdersForName(conv.displayName, orders, manualLinks[conv.id])
+  const match = matchOrdersForName(conv.displayName, orders, manualLinks[conv.nativeThreadId ?? conv.id])
   const pending = pendingReplyMinutes(conv, now)
   return {
     conversation: conv,

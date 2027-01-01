@@ -1,5 +1,5 @@
 // Windows-only, disposable profiles. No production URLs, browser state or clipboard contents.
-import { launchAgentBrowser } from '../../server/agentBrowser.ts'
+import { launchProbeBrowser } from '../../server/agentBrowser.ts'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { resolve } from 'node:path'
@@ -10,7 +10,7 @@ import { once } from 'node:events'
 const run = randomUUID()
 const contexts = []
 async function open(name) {
-  const context = await launchAgentBrowser(resolve('.tmp', 'window-' + run, name))
+  const context = await launchProbeBrowser(resolve('.tmp', 'window-' + run, name))
   contexts.push(context)
   const page = context.pages()[0] ?? await context.newPage()
   page.setDefaultTimeout(2500)
@@ -59,13 +59,19 @@ try {
     console.log(op,JSON.stringify(r))
     return r
   }
-  for (const mode of ['embed','dock']) {
+  for (const mode of ['dock','embed']) {
     try {
       await host.bringToFront()
       await command('max')
       await command(mode)
       await command('place 310 200 560 470')
       await command('place 420 180 800 700')
+      if (mode === 'dock') {
+        for (const [width, height] of [[720, 530], [890, 640], [800, 700]]) {
+          const geometry = await command('clip ' + width + ' ' + height)
+          if (!geometry.clipped || !geometry.visible || geometry.toolbarHit) process.exitCode = 1
+        }
+      }
       const checks = await input(guest)
       console.log(mode, checks)
       if (!checks.text || !checks.selected || !checks.scrolled || !checks.file || checks.clipboard !== 'copy,paste') process.exitCode=1

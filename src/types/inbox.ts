@@ -38,6 +38,7 @@ export interface Conversation {
   readOnly?: boolean
   previewVersion?: string
   cached?: boolean
+  nativeThreadId?: string
   username?: string
   lastMessagePreview: string
   lastMessageDirection: MessageDirection | 'unknown'

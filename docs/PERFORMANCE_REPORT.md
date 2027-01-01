@@ -1,5 +1,13 @@
 # Hiệu năng đo trên Windows
 
+## Nâng cấp Native Chrome ngày 01/01/2027
+
+- E2E localhost trên Chrome, đo từ lúc bấm đến khi trạng thái chưa đọc đổi và backend xác nhận chọn đúng khách. Một mẫu trước nâng cấp 125,6 ms, sau Phase 3 là 76,4 ms. Tương ứng, từ lúc sửa preview trên DOM thử đến lúc CRM hiển thị là 849 và 344,3 ms. Chưa đo trên hội thoại Instagram thật.
+- Đọc Sheets thật qua /sync với 127 đơn, trước 1.112 ms và sau 922 ms. Thử bấm nút đồng bộ trên UI production Chrome headless cùng backend, mất 1.080 ms đến khi báo đã đọc. Lượt cuối với 33 hội thoại là 1.450 ms. Giới hạn vào giao diện CRM, không điều khiển cửa sổ Agent trong phép đo này.
+- Lấy mẫu 15 giây sau điều chỉnh focus, khi Agent đăng nhập nhưng cửa sổ bị ẩn. Backend 134,54 → 134,58 MiB và 0,412% một lõi. Helper 91,56 → 91,58 MiB và 0,103%. Agent 14 tiến trình 1.321,48 → 1.320,33 MiB và 4,635%. Không quy toàn bộ bộ nhớ Chrome cá nhân cho Flower CRM. Máy đồng thời chạy kiểm tra dự án.
+
+## Số liệu trước nâng cấp
+
 Ngày 01/01/2027, Node 24.15.0 và Google Chrome trên laptop thực thi. Số liệu từng lượt, không phải cam kết tốc độ. Các phép đo không bao gồm hội thoại Instagram đã đăng nhập.
 
 | Phép đo | Kết quả | Điều kiện |

@@ -2,7 +2,8 @@ import type { Page } from 'playwright'
 import type { Conversation, Message, InboxFolder } from '@/types'
 import { ensure, hash, SafeError, type Command } from './core'
 
-export const instagram = 'https://www.instagram.com'
+import { instagram } from './agentBrowser'
+export { instagram }
 export const labels = {
   primary: /^(Primary|Chính)$/i,
   general: /^(General|Chung)$/i,

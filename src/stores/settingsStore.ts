@@ -120,11 +120,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       const saved = getServices().settings.saveManualLinks(next)
       if (saved) {
         void saved
-          .then(() => set({ manualLinks: next }))
+          .then(() => {
+            set({ manualLinks: next })
+            if (orderId) toast.success('Đã liên kết đơn hàng đã chọn với hội thoại.')
+          })
           .catch(() => toast.error('Không lưu được liên kết. Hãy kiểm tra lại đơn.'))
         return
       }
       set({ manualLinks: next })
+      if (orderId) toast.success('Đã liên kết đơn hàng đã chọn với hội thoại.')
     },
 
     testSheetsConnection: async (config) => {

@@ -2,6 +2,17 @@
 
 Ngày 01/01/2027, Windows, Node 24.15.0, npm 11.12.1, Chrome cài trên máy. Bản gốc dabf490 có 12 Vitest và 6 Playwright. Không xóa bài gốc.
 
+## Nâng cấp giao diện và đồng bộ
+
+| Hạng mục | Môi trường và bằng chứng |
+| --- | --- |
+| Cắt cửa sổ | Windows 125%, Chrome thật với hồ sơ dùng một lần, HTML cục bộ. Ba vùng 720×530, 890×640 và 800×700 trùng viewport. Hit-test ở giữa vào Agent, trên mép 2 px không vào Agent. Đã thử nhập chuỗi tiếng Việt, chọn chữ, sự kiện copy/paste, cuộn và filechooser trong Playwright. |
+| Tách biệt thử nghiệm | Thử SetParent trước khi thử cắt trên cùng cửa sổ làm mất region. Thử cắt trên Chrome mới trước SetParent qua được cả ba kích thước. Agent sản xuất không gọi SetParent. |
+| Agent thật | Xác minh tham số 14 tiến trình, Profile 1 cho CRM, Agent giữ phiên riêng. Ba nguồn connected. Sau khi tắt mô phỏng focus, hai lần khởi động có 16/6/1 và 26/6/1 dòng. Lượt cuối có 18 dòng Chính đã lưu ngoài DOM, 33/33 có preview và nhãn giờ. Thu gọn và mở lại panel từ UI Chrome headless cho vùng 1420 → 1030 → 1420, cao 888 px. Clip trùng viewport cả ba lần khi Agent ẩn. Số liệu theo thời điểm. |
+| Sheets thật | 127 ID đơn có phiên bản, không bỏ dòng có dữ liệu, cột H và ngày chính xác. UI production báo HTTP 200, hiển thị 2/2 đơn trong ngày. |
+| Điều hướng và đồng bộ nghiệp vụ | E2E localhost gồm A → B → C, chọn từ trang Instagram mô phỏng, bảo toàn bản nháp, thêm và sửa đơn, cập nhật panel, phát hiện trùng và lưu liên kết thủ công bằng ID đã xác minh. Tổng cộng 75 Vitest, 9 E2E. |
+| Chưa nghiệm thu | ShellHost giữ foreground trong lượt cuối. Chưa xác nhận toàn bộ tương tác trên Agent thật đang nằm trên cùng, Alt+Tab thật, file picker của Windows, bộ gõ, màn hình có DPI khác, sticker, thay đổi đơn hoặc hội thoại thật. Chưa xác minh hết lịch sử. |
+
 ## Checkpoint ghép Chrome
 
 Bản 5e04072 qua 68 Vitest và 9 E2E trên Windows. E2E mới kiểm tra một click, thay đổi preview, giữ bản nháp và không tạo ô chat React. Đã kiểm tra run.bat, --stop, --separate, mở lại, đóng Agent, kết nối lại, đóng riêng CRM, thu nhỏ và chuyển màn hình. Xem [giới hạn](NATIVE_CHROME_INTEGRATION.md).

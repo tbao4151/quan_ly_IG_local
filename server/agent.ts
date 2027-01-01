@@ -29,6 +29,7 @@ export class Agent {
     return this.localBrowser?.origin ?? instagram
   }
   private context?: BrowserContext
+  private activeSource?: InboxFolder
   private pages = new Map<InboxFolder, Page>()
   private states = new Map<InboxFolder, AgentSourceState>()
   private rows = new Map<InboxFolder, Conversation[]>()
@@ -88,7 +89,9 @@ export class Agent {
       unverified: this.unverified,
       counts: Object.fromEntries(this.stats),
       statuses: this.statuses,
-      conversations: this.conversations,
+      conversations: this.conversations.map(row =>
+        this.native && this.confirmed?.row === row.id && this.selected === row.id && !row.cached
+          ? { ...row, nativeThreadId: this.confirmed.thread } : row),
       messages: this.native ? [] : Array.from(this.messages.values()).flat(),
     }
   }
@@ -255,6 +258,7 @@ export class Agent {
         this.context = undefined
         this.confirmed = undefined
         this.selected = null
+        this.activeSource = undefined
         this.pages.clear()
         for (const f of folders) this.fail(f, 'IG_TAB_LOST')
       })
@@ -276,6 +280,7 @@ export class Agent {
           if (!this.closing) this.fail(f, 'IG_TAB_LOST')
         })
         page.on('domcontentloaded', () => {
+          if (page) this.observedPages.delete(page)
           this.dirty.add(f)
         })
         page.on('framenavigated', (frame) => {
@@ -283,6 +288,12 @@ export class Agent {
             this.dirty.add(f)
             if (this.native) this.scheduleRefresh()
           }
+        })
+        if (this.native) await page.exposeFunction('flowerActivated', () => {
+          if (this.paused || this.closing || !page?.url().startsWith(this.origin + '/direct/')) return
+          this.activeSource = f
+          this.dirty.add(f)
+          this.scheduleRefresh()
         })
         await page.exposeFunction('flowerChanged', () => {
           this.dirty.add(f)
@@ -309,17 +320,29 @@ export class Agent {
           if (await tab.count() !== 1) throw new InboxFailure('IG_FOLDER_SELECTOR')
           await tab.click()
         })
-        this.apply(f, state)
         await this.observe(page)
+        this.apply(f, state)
       } catch (e) {
         if (this.paused) throw e
         this.fail(f, inboxError(e))
       }
     }
   }
-  private observe(page: Page) {
+  private observedPages = new WeakSet<Page>()
+  private async observe(page: Page) {
+    if (this.native && !this.observedPages.has(page)) {
+      // Playwright forces document.hasFocus() true even on background tabs.
+      // Restore the browser's native focus signal without modifying page APIs.
+      const session = await page.context().newCDPSession(page)
+      try {
+        await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
+        this.observedPages.add(page)
+      } finally {
+        await session.detach()
+      }
+    }
     return page.evaluate(() => {
-      const w = window as unknown as Window & { flowerChanged: () => void; flowerObserver?: MutationObserver }
+      const w = window as unknown as Window & { flowerActivated?: () => void; flowerChanged: () => void; flowerObserver?: MutationObserver }
       const root = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ?? document
         .querySelector('a[href*="/direct/t/"]')
         ?.closest('[role=list],nav,aside,[role=navigation]')
@@ -339,6 +362,11 @@ export class Agent {
         attributeFilter: ['aria-label', 'aria-selected'],
       })
       if (!w.flowerObserver) {
+        if (w.flowerActivated) {
+          const activate = (event: Event) => { if (event.isTrusted) w.flowerActivated?.() }
+          window.addEventListener('focus', activate)
+          document.addEventListener('pointerdown', activate, { capture: true, passive: true })
+        }
         document.addEventListener('visibilitychange', notify)
         root.addEventListener('scroll', notify, { capture: true, passive: true })
       }
@@ -416,7 +444,7 @@ export class Agent {
       }
       try {
         this.apply(f, await this.read(f))
-        if (this.count % 24 === 0) await this.observe(page)
+        if (this.count % 24 === 0 || (this.native && !this.observedPages.has(page))) await this.observe(page)
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }
@@ -439,7 +467,7 @@ export class Agent {
     const counts = { loaded: state.rows.length, visible: state.inViewport ?? state.rows.length, observed: keys.size }
     const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
     this.stats.set(f, counts)
-    if (!state.foreground) return changed
+    if (!state.foreground || this.activeSource !== f) return changed
     const next = this.actual(state)
     const uncertain = !!state.thread && !next
     if (uncertain && !this.unverified) {
@@ -464,6 +492,18 @@ export class Agent {
     return null
   }
 
+  async verifiedLink(thread: string) {
+    const f = this.activeSource
+    ensure(this.native && f && !this.busy && !this.paused && this.confirmed?.thread === thread)
+    const state = await this.read(f)
+    ensure(!this.busy && !this.paused && this.activeSource === f && state.foreground &&
+      !validateInbox(state, this.account(), f) && state.thread === thread &&
+      this.confirmed?.thread === thread && this.actual(state) === this.selected)
+    const row = state.rows.find(r => r.id === this.selected && r.displayName === state.title)
+    ensure(row && !this.conversations.find(c => c.id === row.id)?.cached)
+    return row
+  }
+
   private async checkDrafts() {
     const states = await Promise.all(folders.map(async f => {
       const state = await this.read(f)
@@ -484,6 +524,7 @@ export class Agent {
       const states = await this.checkDrafts()
       ensure(!validateInbox(states.get(source)!, this.account(), source), 'Kiểm tra thẻ trong Instagram.')
       await page.bringToFront()
+      this.activeSource = source
       this.apply(source, await this.read(source))
       return { source }
     } finally {
@@ -532,7 +573,8 @@ export class Agent {
           const offset = this.index.offset(input.id)
           ensure(offset !== undefined, 'Hãy chọn lại từ Instagram.')
           current()
-          if (!before.foreground) await page.bringToFront()
+          if (!before.foreground || this.activeSource !== input.source) await page.bringToFront()
+          this.activeSource = input.source
           current()
           await scrollList(page, this.origin, offset)
           await page.waitForTimeout(350)
@@ -543,7 +585,8 @@ export class Agent {
             'Đã tìm trong danh sách. Vui lòng chọn lại dòng hiện tại để xác minh khách.')
         }
         const row = uniqueTarget(before, this.account(), input)
-        const verified = (state: Visible) => state.foreground && this.actual(state) === row.id
+        const verified = (state: Visible) =>
+          this.activeSource === input.source && state.foreground && this.actual(state) === row.id
         if (input.order) {
           ensure(verified(before), 'Hãy chọn đúng hội thoại để xác nhận cọc.')
           await this.confirm(row, input.order)
@@ -558,8 +601,8 @@ export class Agent {
           this.apply(input.source, before)
           return { id: row.id, selectionVersion: this.selectionVersion }
         }
-        if (!before.foreground || (this.selected && !before.rows.some(r => r.id === this.selected)))
-          await page.bringToFront()
+        if (!before.foreground || this.activeSource !== input.source) await page.bringToFront()
+        this.activeSource = input.source
         current()
         guard()
         if (this.actual(before) !== row.id) {

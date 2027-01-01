@@ -89,6 +89,16 @@ server/application.ts và sheets.ts xếp lượt đọc mới khi /sync đến 
 
 Thật trên Windows, /sync 922 ms (revision 1 → 2), khớp snapshot. Chrome headless trên UI production cùng backend 5173 chặn riêng lệnh ghép cửa sổ để không tranh điều khiển, bấm nút đồng bộ nhận HTTP 200 trong 1.080 ms tính đến thông báo, 127 đơn, hiển thị đúng 2/2 đơn ngày hiện tại. Không lỗi JS. Đã kiểm chứng thêm đơn sau dòng trống, sửa mô tả, nhãn và panel đang mở, thêm đơn trùng thành ambiguous trong E2E localhost, không ghi Sheets thật. Typecheck, lint, 75 Vitest, build, 9 E2E (27,1 giây), audit 0.
 
+### Phase 6 — Kiểm tra tích hợp tại Windows
+
+Sau 719f10e. Phát hiện Playwright mô phỏng focus trên tất cả tab. Thử với hai tab Chrome dùng một lần cho kết quả cả hai đều true. agent.ts khôi phục tín hiệu thật bằng cách tắt mô phỏng focus qua phiên CDP cục bộ rồi detach, chỉ theo dõi lựa chọn trên nguồn được kích hoạt. Không thay đổi fingerprint hay gọi API Instagram. Khi đã biết thread thật, kiểm tra lại URL, tài khoản, nguồn, dòng và tiêu đề trước khi cho phép lưu liên kết đơn thủ công. Test E2E gắn đúng ID số sau khi có nhiều đơn. Các nút không có bằng chứng vẫn bị khóa.
+
+Sửa probe.mjs để thử độc lập trên HTML cục bộ. Khi thử SetParent trước, Chrome có thể xóa vùng cắt. Không dùng SetParent cho Agent. Thử cắt trước trên cửa sổ mới qua cả ba kích thước và hit-test. run.bat --check biên dịch helper và kiểm tra tham số thực tế, không in dữ liệu riêng. Tự động kiểm duyệt đã chặn lệnh dọn hồ sơ thử trong .tmp. Các file tạm nằm ngoài Git. ESLint bỏ qua .tmp và dist-ssr, chạy lại 4,14 giây.
+
+Máy thật 125%, khởi động 2,59 giây đến khi launcher trả về, tái dùng backend thành công. Chrome cá nhân giữ nguyên PID qua nhiều lần --stop. 14 tiến trình Agent không có cờ tắt sandbox. Thử điều khiển panel CRM qua Chrome headless, Win32 kiểm tra viewport và vùng cắt khớp 1420 → 1030 → 1420 px, cao 888 px khi Agent ẩn. Chuyển sang Đơn hàng gửi hide, HTTP 200. ShellHost vẫn giữ foreground nên chưa kết luận về ghép toàn bộ cửa sổ ở foreground. Không chứng nhận mọi khung hình lúc khởi động, DPI khác, Alt+Tab vật lý, bộ gõ, hộp chọn file Windows, gửi sticker, ảnh hoặc thay đổi dữ liệu thật.
+
+Lượt cuối Instagram thật 26/6/1, 18 dòng đã lưu, 33 có preview và giờ, 2 chưa đọc. Không trùng cặp tên và preview. Có 16 tên khớp H, 2 tên nhiều dòng. Đồng bộ Sheets thật từ UI 1.450 ms, 127 đơn, 2/2 đơn hôm nay. Không tự mở thread, gửi tin, đổi trạng thái, chuyển khách hoặc ghi Sheets. Kiểm tra cuối qua typecheck, lint, 75 Vitest, build, 9 E2E (29,9 giây), audit 0. Xem TEST_REPORT.md và PERFORMANCE_REPORT.md. Còn cần hội thoại thử được chỉ định và quyền riêng cho hành động có tác động thật.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

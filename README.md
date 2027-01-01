@@ -2,7 +2,7 @@
 
 Ứng dụng quản lý tư vấn khách hàng Instagram, xử lý đơn hàng Google Sheets, giao nhận và thông báo nhắc việc hằng ngày cho cửa hàng hoa, thiết kế tối ưu cho **laptop Windows (15.6 inch)** chạy local qua `run.bat` và **Chrome App Mode**.
 
-> **Bản thử nghiệm Windows.** Chạy `run.bat` để ghép cửa sổ Chrome Agent vào vùng giữa CRM. Có thể dùng `run.bat --stop` rồi `run.bat --separate` để chạy hai cửa sổ riêng. Đã kiểm tra đọc ba nguồn và Google Sheets thật. Điều hướng tới một khách mới được thử trên dữ liệu giả. Xem [hướng dẫn và giới hạn](docs/NATIVE_CHROME_INTEGRATION.md).
+> **Bản thử nghiệm Windows.** Chạy `run.bat` để ghép cửa sổ Chrome Agent vào vùng giữa CRM. Có thể dùng `run.bat --stop` rồi `run.bat --separate` để chạy hai cửa sổ riêng. Đã kiểm tra đọc ba nguồn và Google Sheets thật. Điều hướng tới khách, chuyển nhanh và liên kết thủ công đã được thử trên fixture cục bộ. Danh sách giữ các bản xem trước đã quan sát, có thể chưa đủ lịch sử. Xem [hướng dẫn và giới hạn](docs/NATIVE_CHROME_INTEGRATION.md).
 
 ---
 

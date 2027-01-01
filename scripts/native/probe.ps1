@@ -32,6 +32,7 @@ $initial = [CrmWin32]::Bounds($ig)
 $embedded = $false
 function Restore-Guest {
     if ([CrmWin32]::Pid($ig) -ne $guestPid) { return }
+    [CrmWin32]::Unclip($ig)
     if ($embedded) {
         [void][EmbedTest]::SetParent($ig,[intptr]::Zero)
         [void][EmbedTest]::SetWindowLongPtrW($ig,-16,$style)
@@ -50,7 +51,22 @@ try {
                 [void][EmbedTest]::SetWindowLongPtrW($ig,-16,[intptr](($style.ToInt64() -band 0x7fffffff) -bor 0x40000000))
                 [void][EmbedTest]::SetParent($ig,$crm)
             }
+            'clip' {
+                $outer = [CrmWin32]::Bounds($ig)
+                $content = [CrmWin32]::Content($ig)
+                if (!$content.Height) { throw 'No renderer' }
+                $region = New-Object CrmWin32+Rect
+                $region.Left = $content.Left - $outer.Left
+                $region.Top = $content.Top - $outer.Top
+                $region.Right = $region.Left + [int]$part[1]
+                $region.Bottom = $region.Top + [int]$part[2]
+                if (![CrmWin32]::Clip($ig,$region)) { throw 'Cannot set region' }
+                [void][CrmWin32]::SetWindowPos($ig,0,(420-$region.Left),(180-$region.Top),
+                    ($region.Width+$outer.Width-$content.Width),($region.Height+$outer.Height-$content.Height),0x50)
+                if (![CrmWin32]::Clip($ig,$region)) { throw 'Cannot reapply region' }
+            }
             'place' {
+                [CrmWin32]::Unclip($ig)
                 $hostRect = [CrmWin32]::Client($crm)
                 $x = [int]$part[1]
                 $y = [int]$part[2]
@@ -69,7 +85,17 @@ try {
         $pt = New-Object CrmWin32+Point
         $pt.X = $r.Left + [int]($r.Width/2); $pt.Y = $r.Top + [int]($r.Height/2)
         $fg=[CrmWin32]::GetForegroundWindow()
+        $view = [CrmWin32]::Content($ig)
+        $clip = [CrmWin32]::ClipBounds($ig)
+        $above = New-Object CrmWin32+Point
+        $above.X = $pt.X
+        $above.Y = $view.Top - 2
         $report = @{
+            toolbarHit=([CrmWin32]::Pid([CrmWin32]::WindowFromPoint($above)) -eq $guestPid)
+            clipped=($clip.Height -gt 0 -and $view.Left -eq $r.Left+$clip.Left -and $view.Top -eq $r.Top+$clip.Top -and
+                [Math]::Abs($view.Height-$clip.Height) -le 1 -and [Math]::Abs($view.Width-$clip.Width) -le 1)
+            clip=$clip.ToString()
+            view=$view.ToString()
             dpi=[CrmWin32]::GetDpiForWindow($crm)
             host=[CrmWin32]::Client($crm).ToString()
             guest=$r.ToString()

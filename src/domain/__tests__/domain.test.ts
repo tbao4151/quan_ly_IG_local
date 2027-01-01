@@ -67,6 +67,9 @@ describe('nameMatching', () => {
     expect(resolved.status).toBe('matched')
     expect(resolved.manual).toBe(true)
     expect(resolved.order?.id).toBe(pickedId)
+    const native = { ...createMockInbox(FIXED_NOW).conversations[0], displayName: 'Trần Mai',
+      id: 'view:temporary', nativeThreadId: '123' }
+    expect(buildConversationView(native, orders, { '123': pickedId }, FIXED_NOW, 5).match.manual).toBe(true)
 
     // Recipient name in column L ("Chị Thảo") must NOT match customer column H ("Lan Phương")
     const recipientOnly = matchOrdersForName('Chị Thảo', orders)

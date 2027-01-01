@@ -87,7 +87,10 @@ export function application(options: {
   route('/order', changeSchema, (input) => sheets.update(input))
   route('/command', commandSchema, (input) => agent.command(input), 4250000)
   route('/connect', empty, async () => {
-    if (agent.native) dock.prepare()
+    if (agent.native) {
+      dock.prepare()
+      await dock.update({ mode: 'hide' }, agent.browserReady)
+    }
     await agent.connect()
     return agent.statuses
   })
@@ -120,13 +123,15 @@ export function application(options: {
     publish('settings.updated')
     return settings
   })
-  route('/links', z.record(threadId, orderId), (next) => {
+  route('/links', z.record(threadId, orderId), async (next) => {
+    const previous = links
     for (const [id, order] of Object.entries(next)) {
       if (links[id] === order) continue
-      const c = agent.conversations.find((v) => v.id === id)
+      const c = agent.native ? await agent.verifiedLink(id) : agent.conversations.find((v) => v.id === id)
       const o = sheets.orders.find((v) => v.id === order)
       ensure(c && o?.version && sheets.fresh && namesMatch(c.displayName, o.customerName))
     }
+    ensure(links === previous, 'Liên kết đã thay đổi. Vui lòng kiểm tra lại.')
     store.write('links', next)
     links = next
     publish('settings.updated')

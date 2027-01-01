@@ -17,6 +17,8 @@ if errorlevel 2 (
 if /i "%~1"=="--check" (
   node scripts\launcher.mjs --check
   if errorlevel 1 exit /b 1
+  powershell.exe -NoProfile -NonInteractive -File scripts\native\check.ps1
+  if errorlevel 1 exit /b 1
   exit /b 0
 )
 if /i "%~1"=="--dev" (

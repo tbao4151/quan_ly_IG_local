@@ -238,7 +238,7 @@ export function InboxScreen() {
               onSyncSheets={syncOrders}
               onSelectManualOrder={(orderId) => {
                 if (!selectedId) return
-                linkConversationOrder(selectedId, orderId)
+                linkConversationOrder(activeView?.conversation.nativeThreadId ?? selectedId, orderId)
               }}
               onOpenOrderInTable={handleOpenOrderInTable}
               onConfirmDepositMoveGeneral={async () => {

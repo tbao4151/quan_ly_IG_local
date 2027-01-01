@@ -4,13 +4,13 @@ $backend = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID").ParentProces
 $profile = Join-Path $env:LOCALAPPDATA 'FlowerCRM\browser-profile'
 $deadline = [DateTime]::UtcNow.AddSeconds(10)
 do {
-$browsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe' and ParentProcessId=$backend" | Where-Object {
-    $_.CommandLine -and $_.CommandLine.Contains("--user-data-dir=$profile") -and
-    $_.CommandLine.Contains('--profile-directory=Default') -and $_.CommandLine.Contains('--remote-debugging-pipe') -and
-    $_.CommandLine -notmatch '--(type=|no-sandbox|disable-web-security|ignore-certificate-errors)'
-})
-if ($browsers.Count -gt 0) { break }
-Start-Sleep -Milliseconds 120
+    $browsers = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe' and ParentProcessId=$backend" | Where-Object {
+        $_.CommandLine -and $_.CommandLine.Contains("--user-data-dir=$profile") -and
+        $_.CommandLine.Contains('--profile-directory=Default') -and $_.CommandLine.Contains('--remote-debugging-pipe') -and
+        $_.CommandLine -notmatch '--(type=|no-sandbox|disable-web-security|ignore-certificate-errors)'
+    })
+    if ($browsers.Count -gt 0) { break }
+    Start-Sleep -Milliseconds 120
 } while ([DateTime]::UtcNow -lt $deadline)
 if ($browsers.Count -ne 1) { throw 'No unique Agent' }
 $browser = $browsers[0]
