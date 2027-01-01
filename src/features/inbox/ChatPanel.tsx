@@ -73,7 +73,7 @@ export function ChatPanel({
   view,
   messages,
   loadingMessages,
-  sending,
+  sending, queued,
   moving,
   now,
   onSendMessage,
@@ -86,6 +86,7 @@ export function ChatPanel({
   messages: Message[]
   loadingMessages: boolean
   sending: boolean
+  queued: boolean
   moving: boolean
   now: Date
   onSendMessage: (input: OutgoingMessageInput) => Promise<void>
@@ -136,8 +137,14 @@ export function ChatPanel({
       setAttachment(null)
       if(!getServices().isMock) toast.success('Đã xác minh tin gửi trên Instagram.')
     } catch (err) {
-      setDraft(trimmed)
-      toast.error(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.')
+      const message=err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.'
+      if(message.includes('Chưa xác định')){
+        setAttachment(null)
+        toast.error(message,{duration:15000})
+      }else{
+        setDraft(trimmed)
+        toast.error(message)
+      }
     }
   }
 
@@ -440,6 +447,7 @@ export function ChatPanel({
                     )}
                     <span className="mt-0.5 px-1 text-[10.5px] text-slate-400 tabular-nums dark:text-slate-500">
                       {outgoing ? 'Shop • ' : ''}
+                      {msg.status==='unknown' ? 'Chưa xác định • ' : msg.status==='failed' ? 'Gửi thất bại • ' : ''}
                       {msg.sentAt ? formatClock(msg.sentAt) : '—'}
                     </span>
                   </div>
@@ -548,7 +556,7 @@ export function ChatPanel({
             className="h-[38px] px-3.5"
           >
             <Send className="h-3.5 w-3.5" />
-            <span>{sending ? 'Đang gửi' : 'Gửi'}</span>
+            <span>{queued ? 'Chờ gửi' : sending ? 'Đang gửi' : 'Gửi'}</span>
           </Button>
         </div>
       </div>

@@ -34,7 +34,7 @@ export async function operate(
   const start = await verify(false)
   if (c.action === 'open' || c.action === 'focus') {
     if (c.action === 'focus') await page.bringToFront()
-    if (start.thread !== c.id) {
+    if (start.thread !== c.id || (c.action === 'open' && start.rows.some((r) => r.id === c.id && r.unread))) {
       const link = page.locator('a[href="/direct/t/' + c.id + '/"], a[href="/direct/t/' + c.id + '"]')
       ensure((await link.count()) === 1)
       await verify(false)
@@ -125,13 +125,25 @@ export async function operate(
       ensure(c.text)
       await editor.fill(c.text, { timeout: 2000 })
     }
-    const send = button(page, labels.send)
+    const send = page.locator('main').getByRole('button', { name: labels.send })
     await send.waitFor({ timeout: 1800 })
     const before = await verify()
     ensure(
       JSON.stringify(before.messages) === JSON.stringify(initial.messages),
       'Tin nhắn đã thay đổi. Kiểm tra lại bản nháp trong Chrome.',
     )
+    if (c.image) {
+      const fileInput = page.locator('main input[type=file][accept*="image"]')
+      const bytes = attachment(c.image).buffer
+      const matches = await fileInput.evaluate(async (el, encoded) => {
+        const files = (el as HTMLInputElement).files
+        if (files?.length !== 1) return false
+        const data = new Uint8Array(await files[0].arrayBuffer())
+        const source = atob(encoded)
+        return source.length === data.length && data.every((byte, i) => byte === source.charCodeAt(i))
+      }, bytes.toString('base64'))
+      ensure(matches, 'Ảnh trong bản nháp đã thay đổi. Kiểm tra Instagram.')
+    }
     await click(send, true)
     const old = new Set(before.messages.map((m) => m.id))
     return until(
@@ -141,6 +153,8 @@ export async function operate(
         if (
           !last ||
           old.has(last.id) ||
+          after.messages.length !== before.messages.length + 1 ||
+          !before.messages.every((m, i) => after.messages[i]?.id === m.id && after.messages[i]?.text === m.text) ||
           last.direction !== 'outgoing' ||
           (c.image ? last.kind !== 'image' : last.text !== c.text)
         )

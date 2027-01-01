@@ -130,6 +130,14 @@ it.each(['accept', 'general'] as const)(
     expect(result.folder).toBe(destination)
   },
 )
+it('rejects a falsely labelled image and detects a selected PNG without reading disk paths', () => {
+  expect(() => attachment('data:image/jpeg;base64,' + Buffer.alloc(40).toString('base64'))).toThrow()
+  expect(
+    attachment(
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aKNoAAAAASUVORK5CYII=',
+    ).name,
+  ).toBe('image.png')
+})
 it('detects a closed tab', async () => {
   const closed = await browser.newPage()
   await closed.goto(origin + '/direct/inbox/')

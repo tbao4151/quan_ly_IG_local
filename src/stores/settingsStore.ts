@@ -50,12 +50,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   return {
     settings: initialSettings,
     manualLinks: initialLinks,
-    sheetsConnection: getServices().live ? {status:'idle'} : {
-      status: initialSettings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
-      message: initialSettings.sheets.sheetUrl.trim()
-        ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
-        : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
-    },
+    sheetsConnection: getServices().live
+      ? { status: 'idle' }
+      : {
+          status: initialSettings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
+          message: initialSettings.sheets.sheetUrl.trim()
+            ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
+            : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
+        },
     voices: [],
     speechSupported: getServices().speech.isSupported(),
     saving: false,
@@ -69,12 +71,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         settings,
         manualLinks,
         speechSupported: getServices().speech.isSupported(),
-        sheetsConnection: {
-          status: settings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
-          message: settings.sheets.sheetUrl.trim()
-            ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
-            : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
-        },
+        sheetsConnection: getServices().live
+          ? get().sheetsConnection
+          : {
+              status: settings.sheets.sheetUrl.trim() ? 'mock' : 'not_configured',
+              message: settings.sheets.sheetUrl.trim()
+                ? 'Đang sử dụng dữ liệu mô phỏng (chưa kết nối Google Sheets thật).'
+                : 'Chưa cấu hình đường dẫn Google Sheets. Đang hiển thị dữ liệu mẫu mô phỏng.',
+            },
       })
     },
 
@@ -115,7 +119,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       else delete next[conversationId]
       const saved = getServices().settings.saveManualLinks(next)
       if (saved) {
-        void saved.then(()=>set({manualLinks:next})).catch(()=>toast.error('Không lưu được liên kết. Hãy kiểm tra lại đơn.'))
+        void saved
+          .then(() => set({ manualLinks: next }))
+          .catch(() => toast.error('Không lưu được liên kết. Hãy kiểm tra lại đơn.'))
         return
       }
       set({ manualLinks: next })

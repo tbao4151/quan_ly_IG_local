@@ -99,11 +99,8 @@ export function application(options: {
       !account || !store.read('verified-account', false),
       'Đã xác minh shop. Không thể đổi tài khoản bằng cấu hình này.',
     )
-    if (changed || account) {
-      links = {}
-      store.write('links', links)
-    }
-    store.write('settings', next)
+    store.updateSettings(next, changed || account)
+    if (changed || account) links = {}
     settings = next
     if (changed) {
       sheets.reset(next.sheets)

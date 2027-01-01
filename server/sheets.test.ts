@@ -53,6 +53,31 @@ function fixture() {
   const service = new Sheets({ read, write }, config, vi.fn())
   return { service, rows, sheet, read, write, b, d, row }
 }
+it('rechecks a unique active order and its deposit without editing the sheet', async () => {
+  const { service, row, rows, write } = fixture()
+  const c = {
+    id: '123',
+    displayName: 'Test',
+    folder: 'primary',
+    unread: false,
+    lastMessageAt: '',
+    lastMessagePreview: '',
+    lastMessageDirection: 'unknown',
+    instagramUrl: '',
+  } as const
+  await service.sync()
+  const version = service.orders[0].version!
+  await service.confirm(c, { id: 'code:A', version })
+  await expect(service.confirm({ ...c, displayName: 'Tést' }, { id: 'code:A', version })).rejects.toThrow()
+  const second = structuredClone(row)
+  second.values[5] = formatted('B')
+  rows.push(second)
+  await expect(service.confirm(c, { id: 'code:A', version })).rejects.toThrow()
+  rows.pop()
+  row.values[16] = formatted('0')
+  await expect(service.confirm(c, { id: 'code:A', version })).rejects.toThrow()
+  expect(write).not.toHaveBeenCalled()
+})
 it('coalesces sync, maps A:W and resolves shifted codes before single B/D writes', async () => {
   const { service, rows, read, write } = fixture()
   await Promise.all([service.sync(), service.sync()])

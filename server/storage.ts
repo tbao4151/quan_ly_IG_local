@@ -43,6 +43,17 @@ export class Storage {
       .prepare("DELETE FROM commands WHERE created<? AND status NOT IN ('running','queued')")
       .run(now - day * 90)
   }
+  updateSettings(value: unknown, detach: boolean) {
+    this.db.exec('BEGIN IMMEDIATE')
+    try {
+      this.write('settings', value)
+      if (detach) this.write('links', {})
+      this.db.exec('COMMIT')
+    } catch (err) {
+      this.db.exec('ROLLBACK')
+      throw err
+    }
+  }
   history(): AppNotification[] {
     return this.db
       .prepare('SELECT item FROM alerts WHERE item IS NOT NULL ORDER BY created DESC LIMIT 300')

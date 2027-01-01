@@ -51,6 +51,7 @@ export function createLiveServices(): AppServices {
     agent: { statuses: [], conversations: [], messages: [] },
     sheets: { orders: [], statusOptions: [], syncedAt: null, state: { status: 'idle' } },
   }
+  let sendingKey: string | null = null
   let token = ''
   let online = false
   let onChange: ((patch: Partial<Snapshot>, event: Update) => void) | undefined
@@ -99,6 +100,7 @@ export function createLiveServices(): AppServices {
         patch = { items: await get<AppNotification[]>('/alerts') }
         break
       case 'message.send.started':
+        if (event.payload?.key !== sendingKey) return
         break
       default:
         throw new Error('Sai phiên bản sự kiện.')
@@ -173,13 +175,15 @@ export function createLiveServices(): AppServices {
   ) {
     const c = state.agent.conversations.find((row) => row.id === id)
     if (!c) throw new Error('Hội thoại không còn hiển thị.')
+    const key = crypto.randomUUID()
+    if (action === 'send') sendingKey = key
     try {
       const result = await post<{ conversation: Conversation; messages: Message[] }>('/command', {
         id,
         action,
         source: c.folder,
         name: c.displayName,
-        key: crypto.randomUUID(),
+        key,
         ...args,
       })
       if (!result.conversation) throw new Error('Kiểm tra lại hội thoại trên Instagram.')
@@ -188,6 +192,8 @@ export function createLiveServices(): AppServices {
       if (err instanceof TypeError || err instanceof DOMException)
         throw new Error('Chưa xác định kết quả. Kiểm tra Chrome trước khi thao tác lại.', { cause: err })
       throw err
+    } finally {
+      if (sendingKey === key) sendingKey = null
     }
   }
   const update = (order: Order, field: 'status' | 'packed', value: string | boolean) =>

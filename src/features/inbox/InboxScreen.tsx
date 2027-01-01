@@ -37,6 +37,7 @@ export function InboxScreen() {
   const searchQuery = useInboxStore((s) => s.searchQuery)
   const loadingConversations = useInboxStore((s) => s.loadingConversations)
   const loadingMessagesId = useInboxStore((s) => s.loadingMessagesId)
+  const queued=useInboxStore(s=>s.queued)
   const sendingMessage = useInboxStore((s) => s.sendingMessage)
   const movingConversationId = useInboxStore((s) => s.movingConversationId)
   const error = useInboxStore((s) => s.error)
@@ -181,6 +182,7 @@ export function InboxScreen() {
           messages={selectedId ? (messagesByConversation[selectedId] ?? []) : []}
           loadingMessages={Boolean(selectedId && loadingMessagesId === selectedId)}
           sending={sendingMessage}
+          queued={queued}
           moving={Boolean(selectedId && movingConversationId === selectedId)}
           now={now}
           onSendMessage={async (input) => {

@@ -57,6 +57,7 @@ export function connectWorkspace(live: Live) {
     })
   const disconnect = live.subscribe(
     (patch, event) => {
+      if (event.type === 'message.send.started') useInboxStore.setState({ queued: false })
       const { settings, links, agent, sheets, items } = patch
       if (settings && links) useSettingsStore.setState({ settings, manualLinks: links })
       if (agent) {

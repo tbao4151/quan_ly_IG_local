@@ -10,6 +10,7 @@ interface Seen {
   key: string
   seenAt?: string
   unread: boolean
+  observedAt?: string
   direction: Conversation['lastMessageDirection']
 }
 export interface LocalBrowser {
@@ -91,7 +92,10 @@ export class Agent {
     try {
       return await inspect(page, this.origin)
     } catch (e) {
-      if (e instanceof Verification) this.halt(e)
+      if (e instanceof Verification) {
+        this.halt(e)
+        await page.bringToFront().catch(() => {})
+      }
       throw e
     }
   }
@@ -121,11 +125,13 @@ export class Agent {
             : row.lastMessageDirection === 'unknown' && same
               ? saved.direction
               : row.lastMessageDirection
-      const seenAt =
-        direction === 'incoming' && same
-          ? (saved.seenAt ?? (saved.unread && !row.unread && confirmed ? iso() : undefined))
+      const observedAt =
+        same && direction === 'incoming'
+          ? (saved.observedAt ?? (saved.unread && !row.unread && active ? iso() : undefined))
           : undefined
-      const meta = { key, seenAt, unread: row.unread, direction }
+      const seenAt =
+        direction === 'incoming' && same ? (saved.seenAt ?? (confirmed ? observedAt : undefined)) : undefined
+      const meta = { key, seenAt, unread: row.unread, observedAt, direction }
       if (JSON.stringify(saved) !== JSON.stringify(meta)) this.store.write(id, meta)
       const conv = { ...row, seenAt, lastMessageDirection: direction }
       if (

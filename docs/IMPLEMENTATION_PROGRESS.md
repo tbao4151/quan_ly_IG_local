@@ -16,4 +16,6 @@ Ngày 01/01/2027 trên Windows, Node 24.15.0, npm 11.12.1. Nhánh feature/backen
 
 GitHub Actions của 2c3eccb phát hiện test giao hoa sai khi máy chạy UTC. Dùng ngày tại Asia/Ho_Chi_Minh và thời điểm nhận UTC+07, thêm lượt kiểm tra dưới UTC. Giữ nguyên assertion ban đầu. Bản sửa 6245b6d qua 10 bài liên quan khi chạy TZ=UTC và qua GitHub Actions 53124692871.
 
+7c6f282 đã push sau 40 Vitest và 8 E2E. Thử DPAPI với chuỗi giả ngoài thư mục dự án trả lại đúng giá trị. Chrome thu nhỏ báo sự kiện end cho giọng ngoại tuyến Microsoft An. Không kiểm tra được chất lượng âm thanh qua loa.
+
 Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Cần cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.

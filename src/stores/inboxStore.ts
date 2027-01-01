@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
-  Conversation, Order,
+  Conversation,
+  Order,
   FolderTab,
   InboxEvent,
   Message,
@@ -19,6 +20,7 @@ export interface InboxState {
   loadingConversations: boolean
   loadingMessagesId: string | null
   sendingMessage: boolean
+  queued: boolean
   movingConversationId: string | null
   error: string | null
   loadConversations: () => Promise<void>
@@ -51,6 +53,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   loadingConversations: false,
   loadingMessagesId: null,
   sendingMessage: false,
+  queued: false,
   movingConversationId: null,
   error: null,
 
@@ -63,7 +66,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       const nextSelected =
         currentSelected && sorted.some((c) => c.id === currentSelected)
           ? currentSelected
-          : getServices().isMock ? sorted[0]?.id ?? null : null
+          : getServices().isMock
+            ? (sorted[0]?.id ?? null)
+            : null
       set({
         conversations: sorted,
         selectedConversationId: nextSelected,
@@ -107,7 +112,9 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       const msgs = await getServices().inbox.getMessages(conversationId)
       set((s) => ({
         messagesByConversation: getServices().live
-          ? s.selectedConversationId === conversationId ? { [conversationId]: msgs } : s.messagesByConversation
+          ? s.selectedConversationId === conversationId
+            ? { [conversationId]: msgs }
+            : s.messagesByConversation
           : { ...s.messagesByConversation, [conversationId]: msgs },
         loadingMessagesId: s.loadingMessagesId === conversationId ? null : s.loadingMessagesId,
       }))
@@ -120,12 +127,13 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   sendMessage: async (conversationId, input) => {
-    if (get().sendingMessage || get().selectedConversationId !== conversationId) throw new Error('Hãy kiểm tra lại người nhận.')
-    set({ sendingMessage: true })
+    if (get().sendingMessage || get().selectedConversationId !== conversationId)
+      throw new Error('Hãy kiểm tra lại người nhận.')
+    set({ sendingMessage: true, queued: !!getServices().live })
     try {
       const message = await getServices().inbox.sendMessage(conversationId, input)
       if (getServices().live) {
-        set({ sendingMessage: false })
+        set({ sendingMessage: false, queued: false })
         return message
       }
       const conversations = await getServices().inbox.listConversations()
@@ -139,7 +147,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       }))
       return message
     } catch (err) {
-      set({ sendingMessage: false })
+      set({ sendingMessage: false, queued: false })
       throw err
     }
   },
@@ -197,8 +205,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   },
 
   setFolderTab: (folderTab) => set({ folderTab }),
-  togglePriorityFilter: (filter) =>
-    set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
+  togglePriorityFilter: (filter) => set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
   clearPriorityFilter: () => set({ priorityFilter: null }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
 
