@@ -2,7 +2,11 @@
 
 Ngày 01/01/2027, Windows, Node 24.15.0, npm 11.12.1, Chrome cài trên máy. Bản gốc dabf490 có 12 Vitest và 6 Playwright. Không xóa bài gốc.
 
-## Kết quả đã chạy
+## Checkpoint ghép Chrome
+
+Bản 5e04072 qua 68 Vitest và 9 E2E trên Windows. E2E mới kiểm tra một click, thay đổi preview, giữ bản nháp và không tạo ô chat React. Đã kiểm tra run.bat, --stop, --separate, mở lại, đóng Agent, kết nối lại, đóng riêng CRM, thu nhỏ và chuyển màn hình. Xem [giới hạn](NATIVE_CHROME_INTEGRATION.md).
+
+## Kết quả đã chạy trên nhánh Backend
 
 | Phép thử | Kết quả | Phạm vi |
 |---|---|---|

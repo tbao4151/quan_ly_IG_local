@@ -27,7 +27,7 @@ Chạy `run.bat` để mở hoặc phóng to lại cửa sổ ứng dụng. Kh�
 
 Đã kiểm tra cả ba nguồn trên Instagram thật giao diện tiếng Anh trong Chrome Windows. Agent đối chiếu tên tài khoản ở đầu danh sách và liên kết Profile, kể cả khi nhãn Profile bị thu gọn. Hai dấu hiệu phải thống nhất nếu cùng có mặt. Requests không có tiêu đề tài khoản nên phải xác minh bằng liên kết hồ sơ. Agent kiểm tra đường dẫn và tiêu đề Message requests hoặc thẻ đang chọn. Primary và General dùng thẻ có aria-selected. Các nhãn tiếng Việt đã kiểm thử bằng HTML cục bộ.
 
-Một số phiên bản Instagram hiển thị hội thoại dưới dạng nút. Khi thiếu liên kết có mã hội thoại, CRM vẫn hiển thị tên, bản xem trước, thời gian tương đối và dấu chưa đọc. Khóa tạm chỉ có hiệu lực khi dòng còn trong DOM. Chọn dòng trong CRM để đối chiếu cột H. Không thể lưu liên kết thủ công, gửi tin, đổi trạng thái hoặc xác nhận chuyển hộp thư bằng khóa tạm. Khi cần xử lý, dùng trực tiếp Chrome Agent. CRM không mở tin nhắn để thu thập mã. Chỉ các dòng Instagram đã tải được đồng bộ. Không tự cuộn hoặc mở Hidden Requests.
+Trong [chế độ ghép cửa sổ](NATIVE_CHROME_INTEGRATION.md), nhấp một dòng là yêu cầu mở trên Instagram thật, có thể đánh dấu đã xem. Agent chỉ nhấp nút còn khớp sau xác minh tài khoản, nguồn, khóa DOM và phiên bản. Khi nhiều dòng giống nhau hoặc đã đổi, người dùng chọn trực tiếp trên Instagram. Không dùng khóa tạm để gắn đơn lâu dài. Các thao tác gửi tin và chuyển thư mục do người dùng thực hiện trên Chrome.
 
 ## Chẩn đoán kết nối
 
@@ -37,6 +37,7 @@ Một số phiên bản Instagram hiển thị hội thoại dưới dạng nút
 | IG_ACCOUNT_MISMATCH | Tài khoản đang mở khác tài khoản đã lưu. Kiểm tra Chrome Agent. |
 | IG_ACCOUNT_CONFLICT | Tên ở tiêu đề khác liên kết hồ sơ. Kiểm tra tài khoản và tải lại. |
 | IG_ACCOUNT_SELECTOR | Không thấy dấu hiệu xác minh. Kiểm tra thẻ Direct và cấu trúc giao diện. |
+| IG_DRAFT | Hoàn tất bản nháp rồi kết nối lại. |
 | IG_LOADING | Chờ tải xong rồi kết nối lại. |
 | IG_FOLDER_SELECTOR, IG_FOLDER_MISMATCH | Thiếu hoặc sai thẻ được chọn. Kiểm tra nguồn tương ứng. |
 | IG_ROWS_SELECTOR | Không thể xác nhận danh sách hoặc trạng thái trống. |
@@ -45,8 +46,8 @@ Một số phiên bản Instagram hiển thị hội thoại dưới dạng nút
 
 Log lỗi kết nối chỉ ghi nguồn và mã lỗi kèm thời gian và thành phần. Không gửi HTML, ảnh chụp hoặc dữ liệu thật khi báo lỗi.
 
-## Thao tác khi có mã hội thoại xác thực
+## Thao tác trực tiếp
 
-Chỉ gửi văn bản tối đa 2.000 ký tự hoặc tệp JPEG/PNG tối đa 3 MiB được chọn thủ công. Chọn tệp xong phải bấm Gửi. Không có tự trả lời, xử lý hàng loạt, cuộn tự động hay tự mở Spam. Không thử lại lệnh có kết quả chưa rõ. Ưu tiên kiểm thử với tài khoản thử nghiệm được phép và người nhận đã đồng ý.
+Sử dụng chức năng của Instagram Web cho văn bản, ảnh, video và menu. Khả năng thực tế tùy tài khoản và giao diện. Không tự mở Hidden Requests hoặc chuyển khách sau khi đọc cọc. CRM không thu thập tệp người dùng đính kèm trong Chrome.
 
 Khi gặp cảnh báo, checkpoint hoặc giới hạn tần suất, dừng sử dụng và xử lý trực tiếp trên Instagram. Không có cam kết tránh hạn chế tài khoản.

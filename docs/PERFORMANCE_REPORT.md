@@ -15,6 +15,19 @@ Ngày 01/01/2027, Node 24.15.0 và Google Chrome trên laptop thực thi. Số l
 | Checkbox đến khi UI xác nhận | 98,8 ms | Grid giả cục bộ. Lần tải đầu một read, mỗi thay đổi một read trước, một write và một read xác minh. Hai thay đổi tổng 5 read, 2 write |
 | Log và DB | 1.655 byte log, 45.056 byte DB khi dừng trong lần kiểm tra launcher | Hai mẫu ở thời điểm khác nhau, không bao gồm profile |
 
+## Baseline tích hợp Windows tại 125%
+
+Đo bằng `scripts/native/measure.ps1 -Seconds 15` trên hai lượt chạy Chrome thật, ba thẻ, Node 24.15.0. Working set MiB đầu và cuối, CPU theo phần trăm một lõi. Có tiến trình và trang bộ nhớ chia sẻ nên các tổng chỉ có tính tham khảo.
+
+| Nhóm | Cửa sổ riêng | Ghép | CPU riêng / ghép |
+| --- | --- | --- | --- |
+| Backend, 1 tiến trình | 132,12 → 134,51 | 176,64 → 121,13 | 2,877 / 1,237 |
+| Agent, 14 tiến trình | 1593,91 → 1467,85 | 1592,79 → 1478,67 | 6,985 / 7,113 |
+| Helper, 1 khi ghép | 0 | 88,73 → 88,49 | 0 / 0 trong độ phân giải đo |
+| Chrome chung với CRM, 31 rồi 30 tiến trình | 3505,47 → 3476,12 | 3541,53 → 3440,59 | 2,26 / không so sánh do thay đổi PID |
+
+Tổng cuối phiên kể cả Chrome cá nhân 5.078,48 và 5.128,88 MiB. Không tách được riêng phần CRM. Thời gian chạy launcher với build sẵn 2,59 và 2,71 giây. 40 lần di chuyển trong 3,90 giây dùng 0,078 giây CPU cộng dồn của backend, helper và tiến trình gốc Agent. Không đo CPU khi gửi tin thật. Đo ngắn không kết luận xu hướng RAM dài hạn. Lượt localhost trước nâng cấp cho 125,58 ms mở một dòng và 849,46 ms cập nhật preview qua backend. Không coi đây là độ trễ Instagram thật.
+
 ## Chạy liên tục
 
 Đã chạy server/soak.ts trong 1.808.021 ms. Dùng Fastify loopback, SQLite tạm, một kết nối SSE, ba trang HTML tĩnh trong một context Chrome, mỗi 5 giây một lệnh đọc và một yêu cầu trùng cùng khóa. Thử chèn cùng thông báo ở mọi lượt. 31 mẫu gồm mốc đầu và 30 mốc phút.

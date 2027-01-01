@@ -8,6 +8,12 @@
 - Không tạo log nội dung chat, Note, URL shop hoặc lỗi thô trả về từ Google. Chromium có thể lưu dữ liệu duyệt web trong hai profile. Nếu cho đọc nội dung tin, người ở gần có thể nghe. Mặc định tắt tùy chọn này.
 - Lịch sử Git frontend có URL của bảng và triển khai Apps Script trong cấu hình, tài liệu và env mẫu. URL không phải khóa Google. Rà soát chia sẻ, quyền chạy Web App và cấp lại deployment nếu đường dẫn từng được dùng như bí mật. Không sửa lịch sử Git. Quét mẫu không đảm bảo phát hiện mọi bí mật.
 
+## Cửa sổ Windows
+
+Helper hoạt động ở quyền người dùng. Xác minh executable, quan hệ tiến trình con với backend, cờ hồ sơ riêng và dấu cửa sổ App Mode. Chỉ dữ liệu số đi qua stdin. WinEventHook ngoài tiến trình theo dõi thay đổi foreground và vị trí, không theo dõi thao tác bàn phím. Khi mất cửa sổ nhận diện, helper nhả ghép. Xem [thiết kế](NATIVE_CHROME_INTEGRATION.md).
+
+Chỉ sử dụng /native/open sau sự kiện chọn trực tiếp. Không tin tên duy nhất hoặc chỉ số dòng. Không gửi cookie, token hay nội dung thô tới helper. Nếu không xác định được người nhận, kiểm tra thủ công trong Instagram. Xem lại kết quả trên giao diện thật sau lỗi, không lặp lệnh.
+
 ## Sandbox của Chrome Agent
 
 `server/agentBrowser.ts` khởi động persistent context với `chromiumSandbox: true` và `ignoreDefaultArgs: true`. Danh sách cờ được chỉ định tường minh gồm hồ sơ riêng, pipe cục bộ, nhận diện tự động hóa và hai tùy chọn bỏ qua thiết lập lần đầu. Giữ các bảo vệ mặc định của Chrome. Không hạ cấp khi trình duyệt không khởi động được. Không mở cổng gỡ lỗi TCP.

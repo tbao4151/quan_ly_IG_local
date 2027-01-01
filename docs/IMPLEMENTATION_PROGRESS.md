@@ -53,6 +53,12 @@ Bản thử f0fc621 đã push. Đã tích hợp ghép cửa sổ độc lập v�
 
 455508e đã push. Đọc lại 126 đơn, 125 giá dương có định dạng, không còn nhãn SĐT trong phần địa chỉ. Chọn dòng CRM qua hàng đợi, đối chiếu tài khoản, nguồn, phiên bản và khóa gắn với phần tử, chặn bản nháp và tên trùng. Không lấy tên làm định danh. Chỉ đồng bộ lựa chọn sau khi có bằng chứng từ đường dẫn, dòng và tiêu đề. Dùng thao tác gốc cho gửi tin và chuyển hộp thư. Đổi giữa ba tab thật 26–51 ms trong lượt đo. Không thử mở khách thật. Một lần cuộn thử thay 5 dòng bằng 6 dòng khác. Bộ đếm tooltip phân biệt số dòng trong vùng nhìn, DOM và số khóa quan sát có giới hạn.
 
+### Checkpoint trước đợt nâng cấp giao diện và đồng bộ
+
+Bản 5e04072 đã push. 68 Vitest, 9 E2E, lint, typecheck, build và audit qua. Phiên thử có 3 nguồn, không mở hội thoại thật. Sau đóng Agent, 3 nguồn báo lost và Kết nối lại phục hồi đủ 3. Đã thử chế độ riêng và quay lại ghép. Đã đóng riêng CRM rồi mở hai lần vẫn giữ backend và Agent. Xem docs/NATIVE_CHROME_INTEGRATION.md.
+
+Phase 1 đối chiếu với 2b6dbf4. Đường đọc server/sheets.ts chỉ thêm formattedValue hiển thị. Sync đang gộp cả yêu cầu thủ công vào lượt đang chạy, chưa kiểm tra thứ tự SSE và response. Log có sheets_unavailable nhưng không lưu lỗi nhạy cảm. Đọc thật trước nâng cấp có 127 đơn với phiên bản, dòng cuối 129, 1.112 ms. DOM Primary có 7 dòng trong khi đã quan sát 47 khóa. General tương ứng 7 và 26. this.rows.set thay thế toàn bộ danh sách. Đang bỏ qua click khi loading và xóa lựa chọn trước xác minh. Dự kiến sửa scripts/native, server/agent*, instagram, navigation, sheets, application, live service, workspace, các store, panel và test liên quan.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

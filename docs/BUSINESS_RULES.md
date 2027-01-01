@@ -40,7 +40,7 @@ Thanh phân loại ưu tiên phía trên màn hình Hộp thư gồm 4 bộ lọ
 Một hội thoại được đánh dấu `Chưa phản hồi` với số phút chờ `M` khi **tất cả** điều kiện sau đều đúng:
 1. Hội thoại không nằm trong `Tin nhắn chờ / Spam` (`folder !== 'requests'`).
 2. Tin nhắn cuối cùng là tin nhắn đến từ khách (`lastMessageDirection === 'incoming'`).
-3. Tin nhắn đã được xem trên tài khoản shop (`unread === false` và có mốc `seenAt`).
+3. Tin nhắn đã được xem trên tài khoản shop (có mốc `seenAt` đã xác minh cho tin nhắn đó). Đánh dấu chưa đọc lại không xóa mốc đã xem.
 4. Shop chưa gửi tin phản hồi nào sau tin nhắn đến gần nhất.
 5. Thời gian từ `seenAt` tới hiện tại `M >= unansweredMinutes` (mặc định `5` phút, cấu hình trong Cài đặt).
 
@@ -76,9 +76,9 @@ Cửa hàng chỉ lưu **tên hiển thị Instagram** ở **cột H (`Tên khá
 Quy trình:
 - Hệ thống **không bao giờ tự động chuyển khách sang `Chung`** chỉ vì phát hiện `Cọc > 0`.
 - Khi nhân viên nhấn nút, mở hộp thoại xác nhận tóm tắt thông tin đơn hàng, mẫu hoa, giờ nhận, số tiền cọc và số tiền còn lại.
-- Chỉ sau khi nhân viên nhấn xác nhận trong hộp thoại, hệ thống mới gọi `InboxService.moveToGeneral(conversationId, order)` và cập nhật danh sách hội thoại ngay lập tức.
+- Trong chế độ Chrome gốc, sau xác nhận CRM đọc lại đơn và kiểm tra đúng hội thoại. Nhân viên thực hiện chuyển Chung trực tiếp trong menu Instagram và kiểm tra lại nguồn đích. CRM không báo đã chuyển khi mới xác minh cọc.
 
-Các thao tác chuyển hộp thư khác (`Chấp nhận vào Chính`, `Chuyển sang Chung`, `Chuyển về Chính`) đều phải qua hộp thoại xác nhận (`ConfirmDialog`). Nút **`Đánh dấu chưa đọc`** tương ứng trực tiếp với thao tác `Mark as unread` gốc của Instagram.
+Những thao tác đánh dấu chưa đọc, chấp nhận yêu cầu và chuyển hộp thư do người dùng thực hiện trong Instagram Web. Luồng mô phỏng có hộp thoại xác nhận riêng.
 
 ---
 

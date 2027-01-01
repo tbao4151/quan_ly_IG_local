@@ -55,7 +55,7 @@ Chi tiết đầy đủ nằm tại `docs/BUSINESS_RULES.md`. Tóm tắt các b�
 2. **Thứ tự ưu tiên phân loại hội thoại (`src/domain/classification.ts`):**
    - Nếu khách vừa có đơn đang xử lý vừa có đơn cũ `Đã giao`, bắt buộc xếp vào nhóm **`Đã đặt hàng`** (ưu tiên cao hơn `Hậu mãi`).
    - `Hậu mãi` là phân loại nghiệp vụ của CRM dành cho khách chỉ có đơn `Đã giao` (khách có thể nằm ở `Chính` hoặc `Chung`).
-   - `Chưa phản hồi` là trạng thái bổ sung khi tin nhắn cuối cùng từ khách đã được xem (`!unread && seenAt`) nhưng shop chưa trả lời quá số phút cấu hình (mặc định `5` phút).
+   - `Chưa phản hồi` là trạng thái bổ sung khi tin nhắn cuối cùng từ khách đã được xem (có `seenAt` đã xác minh, vẫn giữ khi đánh dấu chưa đọc lại) nhưng shop chưa trả lời quá số phút cấu hình (mặc định `5` phút).
 3. **Xác nhận cọc (`Chính` → `Chung`):**
    - Chỉ hiển thị nút `Xác nhận đã cọc, chuyển Chung` khi khách đang ở `Chính`, có 1 đơn đang xử lý khớp tên và `Cọc > 0`.
    - **Không bao giờ tự động chuyển khách sang `Chung`** chỉ vì thấy cột `Cọc > 0`; bắt buộc có hộp thoại xác nhận từ người dùng.
@@ -83,6 +83,13 @@ src/
 ├── components/                   # Design system primitives (ui/), shared modals/widgets, desktop layout
 └── features/                     # 4 màn hình: inbox/, orders/, notifications/, settings/
 ```
+
+### Thử nghiệm Chrome gốc trên Windows
+
+- Xem `docs/NATIVE_CHROME_INTEGRATION.md`. Chỉ dùng cửa sổ độc lập ghép theo hình học panel. SetParent chỉ dành cho thử nghiệm hồ sơ tạm. Không gắn Chrome thật làm con hay đưa lên trên toàn hệ thống.
+- Không nhận HWND, PID, câu lệnh, URL tùy ý hoặc selector từ frontend. Rà lại quyền sở hữu cửa sổ, sandbox và cơ chế khôi phục sau mỗi thay đổi launcher.
+- Bản native chỉ điều hướng theo yêu cầu người dùng. Không mở hội thoại chỉ để lấy ID. Phải kiểm tra lại phần tử, tài khoản, nguồn và thông tin xem trước. Không đổi thẻ khi có bản nháp. Gửi, tải tệp và chuyển hộp thư qua giao diện Instagram do người dùng điều khiển.
+- Chạy `node scripts/native/probe.mjs` với hồ sơ tạm và `scripts/native/measure.ps1` với ứng dụng đang mở khi kiểm tra trên Windows. CI chỉ chạy fixture cục bộ.
 
 ### Backend local
 

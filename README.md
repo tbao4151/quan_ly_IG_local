@@ -2,7 +2,7 @@
 
 Ứng dụng quản lý tư vấn khách hàng Instagram, xử lý đơn hàng Google Sheets, giao nhận và thông báo nhắc việc hằng ngày cho cửa hàng hoa, thiết kế tối ưu cho **laptop Windows (15.6 inch)** chạy local qua `run.bat` và **Chrome App Mode**.
 
-> **Trạng thái tích hợp** Ứng dụng có backend local, bộ điều khiển Chrome qua DOM và adapter Google Sheets. Bản production không dùng dữ liệu mẫu khi mất kết nối. Đã kiểm thử trên Windows và bằng fixture. Đã xác minh đọc Google Sheets thật trên máy bàn giao. Cần xác minh DOM sau đăng nhập Instagram và kiểm thử có kiểm soát trước khi vận hành trên dữ liệu thật. Xem [tiến độ](docs/IMPLEMENTATION_PROGRESS.md).
+> **Bản thử nghiệm Windows.** Chạy `run.bat` để ghép cửa sổ Chrome Agent vào vùng giữa CRM. Có thể dùng `run.bat --stop` rồi `run.bat --separate` để chạy hai cửa sổ riêng. Đã kiểm tra đọc ba nguồn và Google Sheets thật. Điều hướng tới một khách mới được thử trên dữ liệu giả. Xem [hướng dẫn và giới hạn](docs/NATIVE_CHROME_INTEGRATION.md).
 
 ---
 
@@ -12,8 +12,8 @@
    - Bố cục 3 panel có thanh kéo chỉnh kích thước và nút thu gọn panel đơn hàng.
    - Thanh phân loại ưu tiên 1 hàng gọn: **Đã đặt hàng**, **Khách hàng mới**, **Chưa phản hồi**, **Hậu mãi** kèm số lượng tức thời.
    - Các tab nguồn hộp thư Instagram: **Tất cả**, **Chính**, **Chung**, **Tin nhắn chờ / Spam** + tìm kiếm theo tên khách.
-   - Giao diện chat hỗ trợ tin nhắn văn bản, JPEG/PNG do người dùng chọn và xác nhận gửi, mẫu trả lời nhanh (`Enter` gửi, `Shift + Enter` xuống dòng).
-   - Thao tác hội thoại: **Đánh dấu chưa đọc** (chức năng `Mark as unread` gốc của Instagram), **Mở trên Instagram**, **Chấp nhận vào Chính**, **Chuyển sang Chung**, **Chuyển về Chính** có bước xác nhận.
+   - Bản Windows dùng trực tiếp Instagram Web cho nội dung, soạn thảo, tệp và menu. Chọn đúng khách trước khi gửi. Dòng CRM đã được xác minh có thể yêu cầu mở hội thoại. Instagram có thể tự ghi nhận đã xem.
+   - Chrome Agent giữ ba thẻ và quan sát các dòng đang tải. Cuộn danh sách trong Instagram để xem thêm. Không tự quét lịch sử hoặc mở tin chờ ẩn.
    - Đối chiếu tên hiển thị Instagram (chuẩn hóa Unicode NFC, khoảng trắng, hoa/thường) với **cột H (`Tên khách`)** trên Google Sheets; yêu cầu chọn đơn thủ công khi có nhiều đơn trùng tên; quy trình **Xác nhận đã cọc, chuyển Chung** có hộp thoại đối chiếu số tiền cọc.
 2. **Đơn hàng (`Đơn hàng` — gộp chung làm hoa, lịch giao nhận & thanh toán):**
    - Thanh chọn ngày (`Ngày trước`, `Ngày sau`, `Hôm nay`, `Chọn ngày` có chấm đánh dấu ngày có đơn), tìm kiếm nhanh, lọc (`Tất cả`, `Chưa gói`, `Chưa giao`, `Đã giao`), tổng số đơn và **Tổng còn phải thu**.
