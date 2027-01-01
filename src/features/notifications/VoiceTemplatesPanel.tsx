@@ -35,6 +35,7 @@ const SAMPLE_INPUTS: Record<NotificationType, SpeechTemplateInput> = {
 
 export function VoiceTemplatesPanel() {
   const settings = useSettingsStore((s) => s.settings)
+  const voices = useSettingsStore(s=>s.voices)
   const speechSupported = useSettingsStore((s) => s.speechSupported)
   const lastSpokenText = useSettingsStore((s) => s.lastSpokenText)
   const saveSettings = useSettingsStore((s) => s.saveSettings)
@@ -52,9 +53,9 @@ export function VoiceTemplatesPanel() {
     const spoken = await speakNotification(type, SAMPLE_INPUTS[type], { force: true })
     if (spoken) {
       toast.info(
-        speechSupported
+        speechSupported && voices.length
           ? `Đang đọc mẫu: "${spoken}"`
-          : `Mô phỏng câu đọc (trình duyệt không có giọng đọc): "${spoken}"`,
+          : `Chưa có giọng đọc tiếng Việt ngoại tuyến. Mẫu "${spoken}"`,
       )
     }
   }

@@ -27,7 +27,7 @@ export interface OrdersState {
   changeStatus: (orderId: string, status: OrderStatus) => Promise<Order>
 }
 
-export const useOrdersStore = create<OrdersState>((set) => ({
+export const useOrdersStore = create<OrdersState>((set, get) => ({
   orders: [],
   statusOptions: [],
   selectedDate: toISODate(getNow()),
@@ -43,10 +43,8 @@ export const useOrdersStore = create<OrdersState>((set) => ({
     set({ loading: true, error: null })
     try {
       const services = getServices()
-      const [syncResult, statusOptions] = await Promise.all([
-        services.orders.sync(),
-        services.orders.getStatusOptions(),
-      ])
+      const syncResult = await services.orders.sync()
+      const statusOptions = await services.orders.getStatusOptions()
       set({
         orders: syncResult.orders,
         statusOptions,
@@ -66,10 +64,8 @@ export const useOrdersStore = create<OrdersState>((set) => ({
     set({ syncing: true, error: null })
     try {
       const services = getServices()
-      const [syncResult, statusOptions] = await Promise.all([
-        services.orders.sync(),
-        services.orders.getStatusOptions(),
-      ])
+      const syncResult = await services.orders.sync()
+      const statusOptions = await services.orders.getStatusOptions()
       set({
         orders: syncResult.orders,
         statusOptions,
@@ -96,7 +92,7 @@ export const useOrdersStore = create<OrdersState>((set) => ({
   togglePacked: async (orderId, packed) => {
     set((s) => ({ updatingIds: { ...s.updatingIds, [orderId]: true } }))
     try {
-      const updated = await getServices().orders.setPacked(orderId, packed)
+      const updated = await getServices().orders.setPacked(orderId, packed, get().orders.find(o => o.id === orderId))
       set((s) => {
         const nextUpdating = { ...s.updatingIds }
         delete nextUpdating[orderId]
@@ -119,7 +115,7 @@ export const useOrdersStore = create<OrdersState>((set) => ({
   changeStatus: async (orderId, status) => {
     set((s) => ({ updatingIds: { ...s.updatingIds, [orderId]: true } }))
     try {
-      const updated = await getServices().orders.updateStatus(orderId, status)
+      const updated = await getServices().orders.updateStatus(orderId, status, get().orders.find(o => o.id === orderId))
       set((s) => {
         const nextUpdating = { ...s.updatingIds }
         delete nextUpdating[orderId]

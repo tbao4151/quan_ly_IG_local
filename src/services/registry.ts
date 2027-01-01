@@ -7,10 +7,12 @@
 import type { AppServices } from './interfaces'
 import { createMockServices } from './mock'
 
+import { createLiveServices } from './live'
+
 let current: AppServices | null = null
 
 function createServices(): AppServices {
-  return createMockServices()
+  return import.meta.env.DEV ? createMockServices() : createLiveServices()
 }
 
 export function getServices(): AppServices {

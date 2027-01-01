@@ -1,0 +1,14 @@
+# Nhật ký triển khai Flower CRM
+
+Ngày 01/01/2027 trên Windows, Node 24.15.0, npm 11.12.1. Nhánh feature/backend-integration dựa trên dabf490 của PR #1 còn mở. Không merge.
+
+| Giai đoạn | Bằng chứng | Còn lại |
+|---|---|---|
+| 0 | Fetch, đối chiếu GitHub. Bản gốc qua typecheck, lint, build, 12 Vitest, 6 E2E, run.bat --check. npm audit không báo lỗi. README có thay đổi BOM sẵn. | URL riêng có trong lịch sử, kiểm tra quyền chia sẻ |
+| 1 | 3c55e28 đã push. Fastify, Zod, SSE qua POST có header phiên, SQLite tích hợp Node 24, TTL và nhật ký lệnh. 15 Vitest và 6 E2E qua. | Không bảo vệ khỏi mã độc cùng tài khoản Windows |
+| 2 | f149433 đã push. Service account dùng DPAPI, scope Sheets. Đọc GridData gồm formattedValue, effectiveValue và validation một lần. RAW một ô B hoặc D. 27 Vitest và 6 E2E qua. | Chưa cấp khóa. Chưa xác minh tiêu đề, dropdown và công thức thật. Không có compare-and-swap nguyên tử |
+| 3–5 | ae608aa đã push. Một profile Chrome riêng, nhận diện DOM, watch, hàng đợi và xác minh. 36 Vitest gồm 9 ca Chrome fixture, 6 E2E qua. Chrome sạch vào Direct thực sự chuyển sang đăng nhập. | Cần người dùng đăng nhập và xác nhận DOM tài khoản. Không gửi, chuyển hộp thư hay mở hội thoại thật để thử |
+| 6–7 | Đang nối dịch vụ production, bộ nhắc backend, giọng đọc offline và cập nhật giao diện theo kết nối. | Kiểm tra snapshot, reconnect, lưu cài đặt và giao diện |
+| 8–10 | Đã bắt đầu chạy thử độ ổn định bằng server/soak.ts, xem .tmp/metrics.log trên máy. | Launcher Windows, QA, tài liệu, PR |
+
+Dữ liệu riêng chuyển sang %LOCALAPPDATA%\FlowerCRM\config\initial.json. Không lưu private key, cookie hay dữ liệu khách trong repository. Cần cấu hình Google qua scripts/import-google.ps1, không gửi khóa qua chat. Giữ nguyên 4 màn hình và 12 cột. Tiếp tục kiểm tra bằng npm run typecheck, npm run lint, npm run test, npm run build và npm run test:e2e. Chỉ ghi lại kết quả đã đo.

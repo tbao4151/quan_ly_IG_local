@@ -95,6 +95,7 @@ export function ChatPanel({
   onMoveToPrimary: () => Promise<void>
 }) {
   const [draft, setDraft] = useState('')
+  const [attachment,setAttachment]=useState<{name:string;url:string}|null>(null)
   const [attachOpen, setAttachOpen] = useState(false)
   const [previewImg, setPreviewImg] = useState<{ url: string; alt: string } | null>(null)
   const [folderDialog, setFolderDialog] = useState<PendingFolderAction>(null)
@@ -128,10 +129,12 @@ export function ChatPanel({
 
   const submitText = async () => {
     const trimmed = draft.trim()
-    if (!trimmed || sending || isRequest) return
+    if ((!trimmed && !attachment) || sending || isRequest || loadingMessages) return
     setDraft('')
     try {
-      await onSendMessage({ text: trimmed })
+      await onSendMessage(attachment ? {image:attachment} : { text: trimmed })
+      setAttachment(null)
+      if(!getServices().isMock) toast.success('Đã xác minh tin gửi trên Instagram.')
     } catch (err) {
       setDraft(trimmed)
       toast.error(err instanceof Error ? err.message : 'Gửi tin nhắn thất bại.')
@@ -139,7 +142,7 @@ export function ChatPanel({
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !e.repeat && !attachment) {
       e.preventDefault()
       void submitText()
     }
@@ -160,12 +163,19 @@ export function ChatPanel({
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    const url = URL.createObjectURL(file)
-    void sendMockImage(file.name, url)
+    if(!['image/png','image/jpeg'].includes(file.type)||file.size>3*1024*1024||draft.trim()) {
+      toast.error('Chọn JPEG hoặc PNG tối đa 3 MB. Gửi văn bản riêng.')
+      return
+    }
+    const reader=new FileReader()
+    reader.onload=()=>setAttachment({name:file.name,url:String(reader.result)})
+    reader.onerror=()=>toast.error('Không đọc được ảnh.')
+    reader.readAsDataURL(file)
+    setAttachOpen(false)
   }
 
   const handleOpenInstagram = async () => {
-    await getServices().browserAgent.openThread(conv)
+    await getServices().browserAgent.openThread(conv).catch(err=>toast.error(err.message))
     if (getServices().isMock) {
       toast.info(
         `Chế độ mô phỏng: khi kết nối Browser Agent, Chrome sẽ chuyển tới hội thoại của ${conv.displayName} (${conv.instagramUrl}).`,
@@ -267,9 +277,9 @@ export function ChatPanel({
               onClick={() =>
                 void onMarkAsUnread().then(() =>
                   toast.success(
-                    `Đã đánh dấu chưa đọc hội thoại của ${conv.displayName} (mô phỏng Instagram Mark as unread).`,
+                    `Đã đánh dấu chưa đọc hội thoại của ${conv.displayName}. Thao tác này không thu hồi trạng thái đã xem.`,
                   ),
-                )
+                ).catch(err=>toast.error(err.message))
               }
             >
               <MailOpen className="h-3.5 w-3.5" />
@@ -374,7 +384,7 @@ export function ChatPanel({
             {messages.map((msg, idx) => {
               const prev = messages[idx - 1]
               const showDay =
-                !prev || toISODate(new Date(prev.sentAt)) !== toISODate(new Date(msg.sentAt))
+                !!msg.sentAt && (!prev || !prev.sentAt || toISODate(new Date(prev.sentAt)) !== toISODate(new Date(msg.sentAt)))
               const outgoing = msg.direction === 'outgoing'
 
               return (
@@ -430,7 +440,7 @@ export function ChatPanel({
                     )}
                     <span className="mt-0.5 px-1 text-[10.5px] text-slate-400 tabular-nums dark:text-slate-500">
                       {outgoing ? 'Shop • ' : ''}
-                      {formatClock(msg.sentAt)}
+                      {msg.sentAt ? formatClock(msg.sentAt) : '—'}
                     </span>
                   </div>
                 </div>
@@ -467,7 +477,7 @@ export function ChatPanel({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png"
             className="hidden"
             onChange={handleLocalFile}
           />
@@ -478,13 +488,13 @@ export function ChatPanel({
                 size="icon"
                 disabled={isRequest || sending}
                 data-testid="btn-attach-image"
-                aria-label="Đính kèm hình ảnh mô phỏng"
+                aria-label="Đính kèm hình ảnh"
               >
                 <Paperclip className="h-4 w-4" />
               </Button>
             </PopoverTrigger>
             <PopoverContent align="start" side="top" className="w-64 p-2">
-              <div className="mb-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+              {getServices().isMock && <><div className="mb-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
                 Gửi hình ảnh (mô phỏng)
               </div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -499,7 +509,7 @@ export function ChatPanel({
                     <span className="line-clamp-1 font-medium">{item.name}</span>
                   </button>
                 ))}
-              </div>
+              </div></>}
               <Button
                 variant="subtle"
                 size="sm"
@@ -512,11 +522,12 @@ export function ChatPanel({
             </PopoverContent>
           </Popover>
 
+          {attachment && <Button variant="outline" size="sm" onClick={()=>setAttachment(null)}>Bỏ ảnh {attachment.name.slice(0,20)}</Button>}
           <Textarea
             ref={textareaRef}
             rows={2}
             value={draft}
-            disabled={isRequest}
+            disabled={isRequest || !!attachment || sending || loadingMessages}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             data-testid="chat-composer-input"
@@ -531,7 +542,7 @@ export function ChatPanel({
           <Button
             variant="primary"
             size="md"
-            disabled={isRequest || sending || !draft.trim()}
+            disabled={isRequest || sending || loadingMessages || (!draft.trim() && !attachment)}
             data-testid="chat-send-btn"
             onClick={() => void submitText()}
             className="h-[38px] px-3.5"

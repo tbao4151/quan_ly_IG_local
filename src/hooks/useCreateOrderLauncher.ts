@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useNavigationStore, useSettingsStore } from '@/stores'
 import { getServices } from '@/services/registry'
-import { isHttpUrl } from '@/utils/browser'
+import { isAppsScriptUrl } from '@/domain/settingsRules'
 
 /**
  * Shared handler for "Tạo đơn hàng" across Inbox and Orders screens.
@@ -15,7 +15,7 @@ export function useCreateOrderLauncher() {
 
   const launchCreateOrder = async () => {
     const trimmed = appsScriptUrl.trim()
-    if (!trimmed || !isHttpUrl(trimmed)) {
+    if (!trimmed || !isAppsScriptUrl(trimmed)) {
       setPromptOpen(true)
       return
     }

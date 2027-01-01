@@ -79,12 +79,16 @@ export class WebSpeechService implements SpeechService {
     let voices = synth.getVoices()
     if (voices.length === 0) {
       voices = await new Promise<SpeechSynthesisVoice[]>((resolve) => {
-        const done = () => resolve(synth.getVoices())
+        const done = () => {
+          clearTimeout(timer)
+          synth.removeEventListener('voiceschanged',done)
+          resolve(synth.getVoices())
+        }
+        const timer=setTimeout(done,1500)
         synth.addEventListener('voiceschanged', done, { once: true })
-        setTimeout(done, 1500)
       })
     }
-    return voices
+    return voices.filter(v=>v.localService && isVi(v.lang))
       .map((v) => ({ voiceURI: v.voiceURI, name: v.name, lang: v.lang, isDefault: v.default }))
       .sort((a, b) => Number(isVi(b.lang)) - Number(isVi(a.lang)) || a.name.localeCompare(b.name))
   }
@@ -94,15 +98,16 @@ export class WebSpeechService implements SpeechService {
     const synth = window.speechSynthesis
     const utter = new SpeechSynthesisUtterance(text)
     utter.lang = 'vi-VN'
-    const voices = synth.getVoices()
+    const voices = synth.getVoices().filter(v=>v.localService && isVi(v.lang))
     const voice =
       voices.find((v) => v.voiceURI === options.voiceURI) ?? voices.find((v) => isVi(v.lang))
-    if (voice) utter.voice = voice
+    if (!voice) return
+    utter.voice = voice
     utter.volume = clamp(options.volume ?? 1, 0, 1)
     utter.rate = clamp(options.rate ?? 1, 0.5, 2)
     await new Promise<void>((resolve) => {
-      utter.onend = () => resolve()
-      utter.onerror = () => resolve()
+      const timer=setTimeout(()=>{synth.cancel();resolve()},30000)
+      utter.onend = utter.onerror = () => {clearTimeout(timer);resolve()}
       synth.speak(utter)
     })
   }

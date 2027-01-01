@@ -64,7 +64,7 @@ export function OrderInfoPanel({
   const handleSync = async () => {
     try {
       await onSyncSheets()
-      toast.success('Đã kiểm tra lại dữ liệu đơn hàng từ Google Sheets (mô phỏng).')
+      toast.success('Đã kiểm tra lại dữ liệu đơn hàng từ Google Sheets.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Đồng bộ Google Sheets thất bại.')
     }
@@ -158,7 +158,7 @@ export function OrderInfoPanel({
                   <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-slate-500 dark:text-slate-400">
                     <span>Cọc: {formatVnd(cand.deposit)}</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">
-                      Còn lại: {formatVnd(cand.remaining)}
+                      Còn lại: {cand.remainingText ?? formatVnd(cand.remaining)}
                     </span>
                   </div>
                   <Button
@@ -353,7 +353,7 @@ function MatchedOrderDetails({
             data-testid="order-panel-remaining"
             className="mt-0.5 text-[15px] font-bold tracking-tight tabular-nums text-amber-950 dark:text-amber-200"
           >
-            {formatVnd(order.remaining)}
+            {order.remainingText ?? formatVnd(order.remaining)}
           </div>
           <div className="text-[11px] text-slate-600 dark:text-slate-400">
             Cọc: <span className="font-medium tabular-nums">{formatVnd(order.deposit)}</span>
@@ -444,7 +444,7 @@ function MatchedOrderDetails({
         <div className="flex items-center justify-between border-t border-slate-100 pt-1.5 font-semibold dark:border-slate-800">
           <span className="text-slate-700 dark:text-slate-200">Số tiền còn lại:</span>
           <span className="tabular-nums text-slate-950 dark:text-white">
-            {formatVnd(order.remaining)}
+            {order.remainingText ?? formatVnd(order.remaining)}
           </span>
         </div>
       </div>

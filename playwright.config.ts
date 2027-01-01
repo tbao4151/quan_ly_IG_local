@@ -1,7 +1,7 @@
 import { chromium, defineConfig, devices } from '@playwright/test'
 import { existsSync } from 'node:fs'
 
-const port = Number(process.env.VITE_PORT ?? 5173)
+const port = Number(process.env.VITE_PORT ?? 5277)
 const baseURL = `http://127.0.0.1:${port}`
 
 function resolveChannel(): string | undefined {
@@ -46,8 +46,9 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run dev',
+    env: {VITE_PORT:String(port)},
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 120_000,
   },
 })
