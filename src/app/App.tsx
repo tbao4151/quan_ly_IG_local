@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AppShell } from '@/components/layout/AppShell'
 import { InboxScreen } from '@/features/inbox'
+import { OrdersScreen } from '@/features/orders'
 import {
   useAgentStore,
   useInboxStore,
@@ -59,6 +60,8 @@ export function App() {
     <AppShell>
       {activeScreen === 'inbox' ? (
         <InboxScreen />
+      ) : activeScreen === 'orders' ? (
+        <OrdersScreen />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-xs text-slate-500">
           Màn hình đang chọn: {activeScreen}
