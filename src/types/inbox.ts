@@ -33,7 +33,7 @@ export interface Conversation {
   unread: boolean
   lastMessageAt: string
   lastMessagePreview: string
-  lastMessageDirection: MessageDirection
+  lastMessageDirection: MessageDirection | 'unknown'
   /** Last time a customer (incoming) message arrived. */
   lastIncomingAt?: string
   /** Last time the shop replied. */
@@ -46,7 +46,7 @@ export interface Conversation {
 
 export type MessageDirection = 'incoming' | 'outgoing'
 export type MessageKind = 'text' | 'image'
-export type MessageDeliveryStatus = 'sending' | 'sent' | 'failed'
+export type MessageDeliveryStatus = 'sending' | 'sent' | 'failed' | 'unknown' | 'queued'
 
 export interface Message {
   id: string

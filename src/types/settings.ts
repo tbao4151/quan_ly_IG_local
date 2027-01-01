@@ -36,6 +36,7 @@ export interface ReminderSettings {
 
 export interface AppSettings {
   version: 1
+  instagramAccount?: string
   sheets: SheetsSettings
   speech: SpeechSettings
   notificationTypes: Record<NotificationType, NotificationTypeSettings>

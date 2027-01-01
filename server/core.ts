@@ -22,7 +22,7 @@ export const sheetsSchema=z.strictObject({
   appsScriptUrl:z.string().trim().max(320).refine(v=>!v||isAppsScriptUrl(v))
 }).refine(v=>!v.sheetUrl||!!v.tabName)
 export const settingsSchema=z.strictObject({
-  version:z.literal(1), sheets:sheetsSchema, theme:z.enum(['light','dark','system']),
+  version:z.literal(1), instagramAccount:z.string().regex(/^[\w.]{0,30}$/).optional(), sheets:sheetsSchema, theme:z.enum(['light','dark','system']),
   speech:z.strictObject({enabled:z.boolean(),voiceURI:z.string().max(512),volume:z.number().min(0).max(1),rate:z.number().min(.5).max(2),readMessageContent:z.boolean()}),
   reminders:z.strictObject({unansweredMinutes:z.int().min(1).max(240),deliveryReminderMinutes:z.array(z.int().min(1).max(1440)).min(1).max(32)}),
   notificationTypes:z.record(z.enum(NOTIFICATION_TYPES), z.strictObject({notify:z.boolean(),speak:z.boolean()}))
