@@ -10,9 +10,9 @@
 
 ## Dừng và dọn dữ liệu
 
-Chờ các thao tác kết thúc trước khi chạy run.bat --stop. Lệnh yêu cầu backend đóng Agent và SQLite, rồi yêu cầu cửa sổ CRM riêng đóng bình thường. Không kill Chrome cá nhân. Kiểm tra lại bằng run.bat --check. Khởi động lại sẽ xóa cache RAM của đơn và tin nhắn, giữ profile, cài đặt, khóa, dấu mốc và lịch sử. Dùng nút xóa lịch sử trong Thông báo khi thực sự cần. Thao tác này có xác nhận, vẫn giữ khóa chống trùng.
+Chờ các thao tác kết thúc trước khi chạy run.bat --stop. Lệnh yêu cầu backend đóng Agent và SQLite, rồi gửi yêu cầu đóng tới cửa sổ CRM mà launcher đã đánh dấu. Các tab Chrome cá nhân vẫn mở. Nếu không còn nhận diện được cửa sổ, hãy đóng riêng cửa sổ CRM bằng nút X. Kiểm tra lại bằng run.bat --check. Khởi động lại sẽ xóa cache RAM của đơn và tin nhắn, giữ profile, cài đặt, khóa, dấu mốc và lịch sử. Dùng nút xóa lịch sử trong Thông báo khi thực sự cần. Thao tác này có xác nhận, vẫn giữ khóa chống trùng.
 
-Dữ liệu nằm dưới %LOCALAPPDATA%\FlowerCRM. config chứa initial.json nếu được cấp riêng và google.dpapi. data chứa local.sqlite cùng tệp WAL/SHM khi đang chạy. browser-profile dành cho Instagram, ui-profile dành cho App Mode. logs chứa service.log và tối đa một bản trước. instance.json chỉ dùng để điều khiển phiên chạy. Không chỉnh tệp này trong lúc máy chủ hoạt động.
+Dữ liệu nằm dưới %LOCALAPPDATA%\FlowerCRM. config chứa initial.json nếu được cấp riêng và google.dpapi. data chứa local.sqlite cùng tệp WAL/SHM khi đang chạy. browser-profile dành cho Instagram. App Mode dùng hồ sơ Chrome đã chọn trong config\chrome.json. Nếu chưa cấu hình, launcher dùng ui-profile riêng. Xem [cách chọn hồ sơ](CHROME_AGENT_SETUP.md). logs chứa service.log và tối đa một bản trước. instance.json chỉ dùng để điều khiển phiên chạy. Không chỉnh tệp này trong lúc máy chủ hoạt động.
 
 ## Cập nhật và phục hồi
 

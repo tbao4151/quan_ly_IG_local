@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
+import { resolveChromeProfile } from './chrome-profile.ts'
 
 const directory = join(process.env.LOCALAPPDATA, 'FlowerCRM')
 const instance = join(directory, 'instance.json')
@@ -51,33 +52,17 @@ async function running() {
     fail('Cong 5173 dang duoc su dung. Khong dung tien trinh khac.')
   return expected
 }
-// Only address the dedicated CRM app window. Never terminate Chrome by executable name.
-function appWindow(operation) {
-  const script = String.raw`
-   $target='--user-data-dir='+ (Join-Path $env:LOCALAPPDATA 'FlowerCRM\ui-profile')
-   $owned=Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | Where-Object {
-     $_.CommandLine -and $_.CommandLine.Contains($target) -and $_.CommandLine.Contains('--app=http://127.0.0.1:5173') -and !$_.CommandLine.Contains('--type=')
-   }
-   foreach($item in $owned){
-     $window=Get-Process -Id $item.ProcessId -ErrorAction SilentlyContinue
-     if($window.MainWindowHandle -ne 0){
-       if($env:FLOWER_WINDOW_OP -eq 'close'){[void]$window.CloseMainWindow()}
-       else{[void](New-Object -ComObject WScript.Shell).AppActivate($item.ProcessId)}
-       exit 0
-     }
-   }
-   exit 1`
-  return (
-    spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      windowsHide: true,
-      stdio: 'ignore',
-      timeout: 6000,
-      env: { ...process.env, FLOWER_WINDOW_OP: operation },
-    }).status === 0
-  )
+function appWindow(action, profile) {
+  const args = [
+    '-NoProfile', '-NonInteractive', '-File', 'scripts/chrome-window.ps1',
+    '-Action', action, '-ChromePath', chrome,
+  ]
+  if (profile) args.push('-ProfileDirectory', profile)
+  const result = spawnSync('powershell.exe', args, { windowsHide: true, timeout: 35000 })
+  if (result.status !== 0) fail('Khong the dieu khien cua so CRM. Kiem tra Chrome va quyen chay PowerShell.')
 }
-function launch(exe, args, windowsHide) {
-  const child = spawn(exe, args, { detached: true, stdio: 'ignore', windowsHide })
+function launchBackend() {
+  const child = spawn(process.execPath, ['dist-ssr/main.js'], { detached: true, stdio: 'ignore', windowsHide: true })
   child.on('error', () => fail('Khong the khoi dong tien trinh.'))
   child.unref()
 }
@@ -96,7 +81,7 @@ async function run() {
       for (let i = 0; i < 150 && existsSync(instance); i++) await wait(300)
       if (existsSync(instance)) fail('Backend van dang dong. Vui long kiem tra lai.')
     }
-    appWindow('close')
+    if (chrome) appWindow('close')
     info('Da dung.')
     return
   }
@@ -111,7 +96,14 @@ async function run() {
     return
   }
   if (mode === '--build-needed') process.exit(built() ? 0 : 2)
+  let profile
+  try {
+    profile = resolveChromeProfile(process.env.LOCALAPPDATA)
+  } catch {
+    fail('Khong xac minh duoc ho so Chrome. Kiem tra %LOCALAPPDATA%\\FlowerCRM\\config\\chrome.json.')
+  }
   if (mode === '--check') {
+    info('Chrome App Mode: ' + profile + '. Instagram Agent: browser-profile.')
     info('Node ' + process.version + ', Chrome, npm va dependencies san sang.')
     info(built() ? 'Build san sang.' : 'Se build khi khoi dong.')
     info(
@@ -125,27 +117,14 @@ async function run() {
   if (mode !== '--start') fail('Tham so khong hop le.')
   const current = await running()
   if (!current) {
-    launch(process.execPath, ['dist-ssr/main.js'], true)
+    launchBackend()
     for (let i = 0; i < 100; i++) {
       await wait(250)
       if (await running()) break
     }
     if (!(await running())) fail('Backend khong san sang. Xem %LOCALAPPDATA%\\FlowerCRM\\logs.')
   }
-  if (!current || !appWindow('focus')) {
-    launch(
-      chrome,
-      [
-        '--user-data-dir=' + join(directory, 'ui-profile'),
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--disable-background-mode',
-        '--app=' + url,
-        '--start-maximized',
-      ],
-      false,
-    )
-  }
+  appWindow('show', profile)
   info(current ? 'Da dung lai backend hien co.' : 'Backend san sang.')
 }
 run().catch(() => fail('Khong the xac minh moi truong. Kiem tra cong 5173 va quyen thu muc FlowerCRM.'))

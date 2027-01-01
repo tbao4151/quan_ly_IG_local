@@ -190,6 +190,7 @@ export class Agent {
         this.localBrowser?.context ??
         (await chromium.launchPersistentContext(this.profile, {
           channel: 'chrome',
+          args: ['--profile-directory=Default'],
           headless: false,
           viewport: null,
           acceptDownloads: false,

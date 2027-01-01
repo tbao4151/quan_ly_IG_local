@@ -22,6 +22,14 @@ Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do ng
 
 8a15ed6 đã push. API đọc thật và UI production đã kết nối. Đối chiếu đủ mã riêng biệt, ngày nhận, cột R và dropdown D. Có ô giờ K trống hoặc không chuẩn, không tạo lịch nhắc cho các ô đó. Không lưu số liệu cá nhân. Máy đã có file DPAPI. Chưa xác minh quyền ghi. Xem [báo cáo kiểm thử](TEST_REPORT.md) và [đo hiệu năng](PERFORMANCE_REPORT.md).
 
+## Bổ sung khởi động Chrome trên Windows
+
+- Đã đối chiếu đúng một hồ sơ Chrome hiện có và lưu lựa chọn vào `%LOCALAPPDATA%\FlowerCRM\config\chrome.json` trên máy. Launcher kiểm tra lại tài khoản mỗi lần khởi động. Không chép thông tin đăng nhập. Xem [cấu hình Chrome](CHROME_AGENT_SETUP.md).
+- Mở App Mode qua Chrome cá nhân đang chạy. Riêng cờ `--start-maximized` không đủ khi dùng lại tiến trình. Launcher đánh dấu cửa sổ CRM mới và phóng to đúng cửa sổ đó. Khi dừng chỉ gửi yêu cầu đóng đến cửa sổ đã đánh dấu và còn đúng tiêu đề, chương trình Chrome.
+- Đã thử trực tiếp `run.bat --check`, mở, thu nhỏ, chạy lại, `--stop` và khởi động lại. Windows xác nhận định danh ứng dụng khớp hồ sơ, không xuất hiện màn hình chọn, cửa sổ đã phóng to, có Thu nhỏ, Khôi phục và Đóng. Lần chạy lại giữ nguyên cửa sổ. Sau khi dừng, tiến trình Chrome cá nhân, cửa sổ ban đầu và số tab vẫn giữ nguyên.
+- Agent dùng tiến trình khác với `browser-profile\Default`. Trước và sau khi khởi động lại, trang Instagram có các nhãn Messages và Message requests. CRM chưa có username của shop nên ba nguồn báo lỗi đối chiếu. Cần chủ shop xác nhận username trong Cài đặt và kết nối lại. Chưa thử gửi tin, thay đổi hội thoại hoặc ghi dữ liệu thật.
+- Typecheck, lint, 51 Vitest (7 ca cấu hình mới), build và 8 Playwright E2E qua trên Windows. Kiểm tra npm audit cho dependency production ghi nhận 0 lỗ hổng.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
