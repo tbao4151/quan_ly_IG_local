@@ -11,6 +11,7 @@ import {
 import { ResizableSplitHandle } from '@/components/shared'
 import { useNow } from '@/hooks/useNow'
 import {
+  useAgentStore,
   useInboxStore,
   useNavigationStore,
   useOrdersStore,
@@ -19,12 +20,14 @@ import {
 import type { Order } from '@/types'
 import { PriorityBar } from './PriorityBar'
 import { ConversationListPanel } from './ConversationListPanel'
+import { NativeChromePanel } from './NativeChromePanel'
 import { ChatPanel } from './ChatPanel'
 import { OrderInfoPanel } from './OrderInfoPanel'
 
 const MIN_CHAT_WIDTH = 360
 
 export function InboxScreen() {
+  const native = useAgentStore(s => s.native)
   const now = useNow(15_000)
   const containerRef = useRef<HTMLDivElement | null>(null)
   const [containerWidth, setContainerWidth] = useState(1280)
@@ -176,7 +179,7 @@ export function InboxScreen() {
           onChange={setInboxLeftWidth}
         />
 
-        <ChatPanel
+        {native ? <NativeChromePanel /> : <ChatPanel
           key={selectedId ?? 'none'}
           view={activeView}
           messages={selectedId ? (messagesByConversation[selectedId] ?? []) : []}
@@ -205,7 +208,7 @@ export function InboxScreen() {
             if (!selectedId) return
             await moveToPrimary(selectedId)
           }}
-        />
+        />}
 
         {!rightCollapsed && (
           <>

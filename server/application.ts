@@ -1,3 +1,4 @@
+import { NativeWindow, placement } from './native'
 import { join } from 'node:path'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
@@ -67,6 +68,10 @@ export function application(options: {
     if (!stopping && !sheets.locked && settings.sheets.sheetUrl)
       await sheets.sync().catch(() => log('sheets_unavailable'))
   }
+  const dock = new NativeWindow(process.env.FLOWER_NATIVE === 'separate')
+  if (agent.native) route('/native', placement, async (input) => ({
+    state: await dock.update(input, agent.browserReady),
+  }))
   route('/snapshot', empty, snapshot)
   route('/inbox', empty, () => agent.snapshot)
   route('/orders', empty, () => sheets.snapshot)
@@ -150,6 +155,7 @@ export function application(options: {
     stopping = true
     for (const t of timers) clearInterval(t)
     await app.close()
+    await dock.stop()
     await agent.close()
     store.close()
     log('stopped')

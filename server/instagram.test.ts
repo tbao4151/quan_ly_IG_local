@@ -239,6 +239,16 @@ it('uses a sandboxed persistent profile with an explicit pipe and no unsafe Play
   }
 })
 
+it('distinguishes Instagram’s explicit empty Requests message from a customer preview', async () => {
+  await page.goto(origin + '/direct/requests/')
+  await page.setContent('<a href="/shop/" aria-label="Profile"></a><h2>Message requests</h2>' +
+    '<main><div role="navigation"><span>Chats will appear here after you send or receive a message</span></div></main>')
+  await page.locator('a').evaluate(el => { el.textContent = 'Shop' })
+  expect((await read()).recognized).toBe(true)
+  await page.locator('span').evaluate(el => el.setAttribute('role', 'button'))
+  expect((await read()).recognized).toBe(false)
+})
+
 it('detects a closed tab', async () => {
   const closed = await browser.newPage()
   await closed.goto(origin + '/direct/inbox/')

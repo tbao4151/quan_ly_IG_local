@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 // All measurements use physical pixels on a per-monitor-aware thread.
-public static class Windows {
+public static class CrmWin32 {
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect {
         public int Left, Top, Right, Bottom;

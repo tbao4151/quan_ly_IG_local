@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react'
+import { getServices } from '@/services/registry'
+import { useAgentStore, useInboxStore } from '@/stores'
+import type { DockState, Placement } from '../../../server/native'
+
+const notices: Record<DockState, string> = {
+  opening: 'Đang kết nối cửa sổ Chrome Agent…',
+  docked: 'Đã ghép cửa sổ Instagram.',
+  small: 'Vùng hội thoại quá hẹp hoặc tỷ lệ hiển thị đã thay đổi. Hãy mở rộng vùng giữa.',
+  hidden: 'Chrome Agent đang ẩn.',
+  separate: 'Instagram đang mở trong cửa sổ Chrome riêng.',
+  failed: 'Không thể ghép cửa sổ an toàn. Kiểm tra Chrome Agent hoặc mở riêng.',
+}
+
+function measurePanel(panel: HTMLElement): Placement {
+  if (document.hidden || document.querySelector('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog[open]'))
+    return { mode: 'hide' }
+  const r = panel.getBoundingClientRect()
+  const pixels = (n: number) => Math.round(n * window.devicePixelRatio)
+  if (r.left <= 0 || r.top <= 0 || r.width <= 0 || r.height <= 0) return { mode: 'hide' }
+  return {
+    mode: 'place', x: pixels(r.left), y: pixels(r.top), width: pixels(r.width), height: pixels(r.height),
+    viewportWidth: pixels(window.innerWidth), viewportHeight: pixels(window.innerHeight),
+  }
+}
+
+export function NativeChromePanel() {
+  const panel = useRef<HTMLElement>(null)
+  const [state, setState] = useState<DockState>('opening')
+  const [detached, setDetached] = useState(false)
+  const sources = useAgentStore(s => s.sources)
+  const pending = useInboxStore(s => s.loadingMessagesId)
+  const issue = Object.values(sources).find(s => ['login_required', 'error', 'lost'].includes(s.status))
+  useEffect(() => {
+    const live = getServices().live
+    const el = panel.current
+    if (!live || !el) return
+    let closed = false, timer = 0, last = '', busy = false, dirty = false
+    const submit = async (force = false) => {
+      if (closed) return
+      if (busy) { dirty = true; return }
+      const layout = detached ? { mode: 'detach' as const } : measurePanel(el)
+      const signature = JSON.stringify(layout)
+      if (!force && last === signature) return
+      last = signature
+      busy = true
+      try {
+        const result = await live.place(layout)
+        if (!closed) setState(result.state)
+      } catch {
+        if (!closed) setState('failed')
+      } finally {
+        busy = false
+        if (dirty) { dirty = false; void submit(true) }
+      }
+    }
+    const change = () => {
+      if (timer) return
+      timer = window.setTimeout(() => { timer = 0; void submit() }, 50)
+    }
+    const resize = new ResizeObserver(change)
+    resize.observe(el)
+    const modal = new MutationObserver(change)
+    modal.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'data-state'] })
+    const heartbeat = window.setInterval(() => void submit(true), 1800)
+    window.addEventListener('resize', change)
+    document.addEventListener('visibilitychange', change)
+    void submit()
+    return () => {
+      closed = true
+      resize.disconnect()
+      modal.disconnect()
+      clearInterval(heartbeat)
+      clearTimeout(timer)
+      window.removeEventListener('resize', change)
+      document.removeEventListener('visibilitychange', change)
+      void live.place({ mode: 'hide' }).catch(() => {})
+    }
+  }, [detached])
+  return (
+    <section ref={panel} data-testid="native-chrome" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-3 p-4 text-center text-sm text-slate-500">
+      <p role="status">{pending ? 'Đang mở hội thoại…' : issue?.message ?? notices[state]}</p>
+      {issue && <p>{notices[state]}</p>}
+      {state !== 'separate' && state !== 'docked' && (
+        <button className="underline" type="button" onClick={() => setDetached(true)}>Mở Instagram trong cửa sổ riêng</button>
+      )}
+      {issue && <button type="button" className="underline" onClick={() => void useAgentStore.getState().reconnectAll()}>Kết nối lại</button>}
+    </section>
+  )
+}

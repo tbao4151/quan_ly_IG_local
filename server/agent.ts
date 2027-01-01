@@ -64,8 +64,15 @@ export class Agent {
     }
     return all.filter((c) => !duplicates.has(c.id))
   }
+  get browserReady() {
+    return !!this.context && !this.closing
+  }
+  get native() {
+    return !this.localBrowser && process.platform === 'win32' && !!process.env.FLOWER_NATIVE
+  }
   get snapshot() {
     return {
+      native: this.native,
       statuses: this.statuses,
       conversations: this.conversations,
       messages: Array.from(this.messages.values()).flat(),

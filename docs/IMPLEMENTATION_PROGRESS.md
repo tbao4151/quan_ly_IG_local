@@ -41,6 +41,10 @@ Commit 1ff68c6 qua GitHub Actions 53125308754. Nhận được khóa DPAPI do ng
 
 Bắt đầu từ 2b6dbf4. Trước thay đổi, 61 Vitest, 8 E2E, build, typecheck, lint và audit qua. `node scripts/native/probe.mjs` kiểm tra hai hồ sơ Chrome dùng một lần với HTML cục bộ ở DPI 120. SetParent tạo được quan hệ con nhưng liên kết vòng đời cửa sổ và có rủi ro khi DPI khác nhau. Chọn thử ghép cửa sổ độc lập. Chrome tự nới 560 px thành 643 px. Với 800 × 700 và 680 × 470, tọa độ sau di chuyển khớp, hit-test trúng Chrome khi host có focus. Có thể khôi phục rect và style. Dữ liệu giả qua các bài nhập chữ có dấu, phím, cuộn, chọn tệp. Cần kiểm tra tiếp quản lý foreground, modal, kích thước tối thiểu và phiên thật.
 
+### Ghép cửa sổ và khôi phục
+
+Bản thử f0fc621 đã push. Đã tích hợp ghép cửa sổ độc lập với WinEventHook, pipe stdin và kích thước vật lý. Kiểm tra trên Windows 11 tại 125%, vùng giữa 1030 × 937 px. Hit-test trúng PID Agent, focus vẫn ở CRM. Chuyển sang Cài đặt, Đơn hàng, Thông báo và thu nhỏ đều ẩn Agent. Quay lại Hộp thư và khôi phục đều hiển thị lại. Cả ba nguồn kết nối, Requests có trạng thái trống xác thực. Dùng `run.bat --stop` rồi `run.bat --separate` nếu ghép cửa sổ gặp lỗi. Tiếp theo là điều hướng theo thao tác người dùng, quan sát danh sách ảo và đo hiệu năng.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

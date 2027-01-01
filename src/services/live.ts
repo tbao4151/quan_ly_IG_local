@@ -10,6 +10,7 @@ import type {
 } from '@/types'
 import { createDefaultSettings, isAppsScriptUrl } from '@/domain/settingsRules'
 import { WebSpeechService } from './mock/localServices'
+import type { Placement, DockState } from '../../server/native'
 import type { Command } from '../../server/core'
 
 interface Orders {
@@ -19,6 +20,7 @@ interface Orders {
   state: SheetsConnectionState
 }
 interface Inbox {
+  native?: boolean
   statuses: AgentSourceState[]
   conversations: Conversation[]
   messages: Message[]
@@ -37,6 +39,7 @@ export interface Update {
   payload?: { item?: AppNotification; minutes?: number; preview?: string; key?: string }
 }
 export interface Live {
+  place: (placement: Placement) => Promise<{ state: DockState }>
   subscribe: (change: (patch: Partial<Snapshot>, event: Update) => void, lost: () => void) => () => void
   mark: (ids: string[]) => Promise<AppNotification[]>
   clear: () => Promise<AppNotification[]>
@@ -209,7 +212,7 @@ export function createLiveServices(): AppServices {
   }
   return {
     isMock: false,
-    live: { subscribe, mark: (ids) => post('/read', { ids }), clear: () => post('/clear', { confirm: true }) },
+    live: { place: (input) => post('/native', input), subscribe, mark: (ids) => post('/read', { ids }), clear: () => post('/clear', { confirm: true }) },
     speech: new WebSpeechService(),
     settings: {
       load: () => state.settings,

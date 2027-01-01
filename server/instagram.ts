@@ -204,8 +204,9 @@ export async function inspect(page: Page, origin = instagram): Promise<Visible> 
         })
       }
     }
-    const empty = list(document, 'h2,p,[role=status]').some((n) =>
-      /^(No messages|No requests|No message requests|Không có tin nhắn|Không có yêu cầu nào)$/i.test(
+    const empty = list(inbox ?? document, 'h2,p,[role=status],span').some((n) =>
+      !n.closest('[role=button],a[href], [role=row]') &&
+      /^(No messages|No requests|No message requests|Chats will appear here after you send or receive a message[.]?|Đoạn chat sẽ xuất hiện ở đây sau khi bạn gửi hoặc nhận tin nhắn[.]?|Không có tin nhắn|Không có yêu cầu nào)$/i.test(
         n.innerText.trim(),
       ),
     )

@@ -25,6 +25,7 @@ const DEFAULT_SOURCES: Record<InboxFolder, AgentSourceState> = {
 }
 
 export interface AgentState {
+  native: boolean
   sources: Record<InboxFolder, AgentSourceState>
   loading: boolean
   reconnecting: Record<InboxFolder, boolean>
@@ -35,6 +36,7 @@ export interface AgentState {
 }
 
 export const useAgentStore = create<AgentState>((set, get) => ({
+  native: false,
   sources: { ...DEFAULT_SOURCES },
   loading: false,
   reconnecting: { primary: false, general: false, requests: false },

@@ -62,7 +62,10 @@ function appWindow(action, profile) {
   if (result.status !== 0) fail('Khong the dieu khien cua so CRM. Kiem tra Chrome va quyen chay PowerShell.')
 }
 function launchBackend() {
-  const child = spawn(process.execPath, ['dist-ssr/main.js'], { detached: true, stdio: 'ignore', windowsHide: true })
+  const child = spawn(process.execPath, ['dist-ssr/main.js'], {
+    detached: true, stdio: 'ignore', windowsHide: true,
+    env: { ...process.env, FLOWER_NATIVE: mode === '--separate' ? 'separate' : 'dock' },
+  })
   child.on('error', () => fail('Khong the khoi dong tien trinh.'))
   child.unref()
 }
@@ -114,8 +117,9 @@ async function run() {
     info((await running()) ? 'Backend dang chay.' : 'Cong 5173 san sang.')
     return
   }
-  if (mode !== '--start') fail('Tham so khong hop le.')
+  if (mode !== '--start' && mode !== '--separate') fail('Tham so khong hop le.')
   const current = await running()
+  if (current && mode === '--separate') fail('Hay chay run.bat --stop truoc khi doi che do.')
   if (!current) {
     launchBackend()
     for (let i = 0; i < 100; i++) {
