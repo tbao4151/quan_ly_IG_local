@@ -656,12 +656,15 @@ export function SettingsScreen() {
                     <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
                       Mẫu đọc thử
                     </label>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5">
                       <Select
                         value={sampleType}
                         onValueChange={(val) => setSampleType(val as NotificationType)}
                       >
-                        <SelectTrigger aria-label="Chọn mẫu thông báo để đọc thử">
+                        <SelectTrigger
+                          aria-label="Chọn mẫu thông báo để đọc thử"
+                          className="min-w-0 flex-1"
+                        >
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -676,6 +679,7 @@ export function SettingsScreen() {
                         variant="outline"
                         size="md"
                         data-testid="settings-speak-test-btn"
+                        className="shrink-0"
                         onClick={() => void handleTestSpeech()}
                       >
                         <Volume2 className="h-3.5 w-3.5" />

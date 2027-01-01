@@ -232,6 +232,7 @@ const CONVERSATION_SEEDS: ConversationSeed[] = [
   { id: 'c14', name: 'Phương Vy', folder: 'general', messages: [
     ['out', 'Shop gửi bạn nội dung banner để kiểm tra lại nhé.', D + 200],
     ['in', 'Ok shop, đúng rồi ạ.', D + 190],
+    ['out', 'Dạ vâng, shop tiến hành in banner và chuẩn bị hoa cho bạn ạ.', D + 185],
   ] },
   { id: 'c15', name: 'Gia Hân', folder: 'primary', seenMinutesAgo: 30, messages: [
     ['out', 'Dạ hoa đã giao rồi ạ. Cảm ơn bạn!', 3 * D],

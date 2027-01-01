@@ -68,10 +68,10 @@ export function Sidebar({ footerSlot }: { footerSlot?: ReactNode }) {
   return (
     <aside
       data-testid="app-sidebar"
-      className="flex h-full w-[118px] xl:w-[126px] shrink-0 flex-col border-r border-slate-200 bg-slate-100/90 select-none dark:border-slate-800 dark:bg-slate-900"
+      className="flex h-full w-[128px] shrink-0 flex-col border-r border-slate-200 bg-slate-100/90 select-none dark:border-slate-800 dark:bg-slate-900"
     >
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200/90 px-2.5 dark:border-slate-800">
-        <div className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-md bg-blue-700 text-white dark:bg-blue-600">
+      <div className="flex h-11 shrink-0 items-center gap-1.5 border-b border-slate-200/90 px-2 dark:border-slate-800">
+        <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-blue-700 text-white dark:bg-blue-600">
           <Flower className="h-3.5 w-3.5" />
         </div>
         <div className="min-w-0 leading-tight">
@@ -80,7 +80,7 @@ export function Sidebar({ footerSlot }: { footerSlot?: ReactNode }) {
           </div>
           {isMock && (
             <div className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-              Chế độ mô phỏng
+              Bản mô phỏng
             </div>
           )}
         </div>
@@ -98,16 +98,16 @@ export function Sidebar({ footerSlot }: { footerSlot?: ReactNode }) {
               aria-current={active ? 'page' : undefined}
               onClick={() => setScreen(item.id)}
               className={cn(
-                'group relative flex h-9 w-full items-center justify-between gap-1.5 rounded-md px-2 text-left text-[12.5px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
+                'group relative flex h-9 w-full items-center justify-between gap-1 rounded-md px-2 text-left text-[12px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/40',
                 active
                   ? 'bg-white text-blue-700 shadow-2xs ring-1 ring-slate-200/90 dark:bg-slate-800 dark:text-blue-300 dark:ring-slate-700'
                   : 'text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-100',
               )}
             >
-              <span className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-1.5">
                 <Icon
                   className={cn(
-                    'h-4 w-4 shrink-0',
+                    'h-3.5 w-3.5 shrink-0',
                     active
                       ? 'text-blue-700 dark:text-blue-400'
                       : 'text-slate-500 group-hover:text-slate-700 dark:text-slate-400 dark:group-hover:text-slate-200',

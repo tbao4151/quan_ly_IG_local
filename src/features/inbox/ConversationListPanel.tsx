@@ -108,8 +108,8 @@ export function ConversationListPanel({
                 aria-selected={active}
                 onClick={() => onFolderChange(tab.id)}
                 className={cn(
-                  'relative flex h-6.5 items-center justify-center rounded px-1.5 text-[11px] font-medium transition-colors cursor-pointer',
-                  tab.id === 'requests' ? 'flex-[1.55]' : 'flex-1',
+                  'relative flex h-6.5 items-center justify-center rounded px-1 text-[10.5px] font-medium transition-colors cursor-pointer',
+                  tab.id === 'requests' ? 'flex-[2.05]' : 'flex-[0.85]',
                   active
                     ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-950 dark:text-slate-100'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100',

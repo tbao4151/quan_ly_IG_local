@@ -221,11 +221,11 @@ export function ChatPanel({
       className="flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-white dark:bg-slate-950"
     >
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-1.5 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex min-w-0 items-center gap-2.5">
           <Avatar name={conv.displayName} src={conv.avatarUrl} size="md" />
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <h2
                 data-testid="chat-customer-name"
                 className="truncate text-[13.5px] font-semibold text-slate-900 dark:text-slate-100"
@@ -238,15 +238,17 @@ export function ChatPanel({
               >
                 Hộp thư: {FOLDER_SHORT_LABELS[conv.folder]}
               </Badge>
-              <Badge tone="slate" className="hidden sm:inline-flex">
+              <Badge tone="slate" className="hidden 2xl:inline-flex">
                 {GROUP_LABELS[group]}
               </Badge>
               {conv.unread && <Badge tone="blue">Chưa đọc</Badge>}
             </div>
             {unansweredMinutes !== null && (
               <div className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                <Timer className="h-3 w-3" />
-                <span>Đã xem nhưng chưa phản hồi {formatDurationShort(unansweredMinutes)}</span>
+                <Timer className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  Đã xem nhưng chưa phản hồi {formatDurationShort(unansweredMinutes)}
+                </span>
               </div>
             )}
           </div>
@@ -271,7 +273,8 @@ export function ChatPanel({
               }
             >
               <MailOpen className="h-3.5 w-3.5" />
-              <span className="hidden lg:inline">Đánh dấu chưa đọc</span>
+              <span className="hidden 2xl:inline">Đánh dấu chưa đọc</span>
+              <span className="hidden lg:inline 2xl:hidden">Chưa đọc</span>
             </Button>
           </SimpleTooltip>
 

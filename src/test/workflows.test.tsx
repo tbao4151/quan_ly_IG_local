@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '@/app/App'
 import { createMockServices } from '@/services/mock'
@@ -169,7 +169,9 @@ describe('Flower CRM cross-screen workflows', () => {
       .getState()
       .orders.find((o) => o.receiveTime === '17:00' && o.receiveDate === '2027-01-01')!
     expect(khanhLinhOrder).toBeDefined()
-    await useOrdersStore.getState().changeStatus(khanhLinhOrder.id, 'Đã giao')
+    await act(async () => {
+      await useOrdersStore.getState().changeStatus(khanhLinhOrder.id, 'Đã giao')
+    })
 
     // Return to Inbox -> Hậu mãi count increases by 1 automatically
     await user.click(screen.getByTestId('nav-inbox'))

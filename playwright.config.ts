@@ -1,7 +1,18 @@
-import { defineConfig, devices } from '@playwright/test'
+import { chromium, defineConfig, devices } from '@playwright/test'
+import { existsSync } from 'node:fs'
 
 const port = Number(process.env.VITE_PORT ?? 5173)
 const baseURL = `http://127.0.0.1:${port}`
+
+function resolveChannel(): string | undefined {
+  if (process.env.PW_CHANNEL) return process.env.PW_CHANNEL
+  try {
+    if (existsSync(chromium.executablePath())) return undefined
+  } catch {
+    // fall back to installed Chrome
+  }
+  return process.env.CI ? undefined : 'chrome'
+}
 
 /**
  * Playwright is used ONLY to test the Flower CRM user interface.
@@ -29,7 +40,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 1366, height: 768 },
-        channel: process.env.PW_CHANNEL || undefined,
+        channel: resolveChannel(),
       },
     },
   ],
