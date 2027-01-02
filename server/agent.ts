@@ -570,8 +570,11 @@ export class Agent {
         continue
       }
       try {
-        this.apply(f, await this.read(f))
+        const state = await this.read(f)
+        // A reload can land on another folder. Keep observing its tablist
+        // so returning to the right folder recovers without waiting for polling.
         if (this.native ? !this.observedPages.has(page) : this.count % 24 === 0) await this.observe(page)
+        this.apply(f, state)
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }
@@ -666,10 +669,31 @@ export class Agent {
     try {
       await this.pending
       const states = await this.checkDrafts()
-      ensure(!validateInbox(states.get(source)!, this.account(), source), 'Kiểm tra thẻ trong Instagram.')
+      const before = states.get(source)!
+      const issue = validateInbox(before, this.account(), source)
+      if (issue === 'IG_FOLDER_MISMATCH' && source !== 'requests' && before.folder !== 'requests') {
+        // Only an explicit CRM folder selection may repair a manually changed
+        // list tab. Recheck drafts and identity immediately before activation.
+        const shop = this.account()
+        try {
+          await waitForInbox(() => this.read(source), shop, source, async () => {
+            const latest = (await this.checkDrafts()).get(source)!
+            ensure(latest.folder === before.folder && latest.recognized && !latest.loading &&
+              validateInbox(latest, shop, source) === 'IG_FOLDER_MISMATCH', 'Hộp thư đã đổi. Hãy kiểm tra lại.')
+            const tab = page.getByRole('tab', { name: labels[source] })
+            ensure(await tab.count() === 1, 'Không xác định được thẻ hộp thư.')
+            await tab.click({ timeout: 2000 })
+          })
+        } catch (error) {
+          if (error instanceof SafeError) throw error
+          throw new SafeError('Không khôi phục được thẻ hộp thư. Kiểm tra Instagram.')
+        }
+      } else ensure(!issue, 'Kiểm tra thẻ trong Instagram.')
       await page.bringToFront()
+      const current = await this.read(source)
+      ensure(current.visible && !validateInbox(current, this.account(), source), 'Chưa xác minh được thẻ hộp thư.')
       this.activeSource = source
-      this.apply(source, await this.read(source))
+      this.apply(source, current)
       return { source }
     } finally {
       this.commanding = false

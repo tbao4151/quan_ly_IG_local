@@ -144,6 +144,13 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - Thêm kiểm tra server/instagram.test.ts, server/inboxIndex.test.ts, e2e/native-inbox.spec.ts và hai cửa sổ trong e2e/live-sync.spec.ts. Phản hồi thủ công từ trước reset giao trễ sau reset, dòng cũ vẫn bị loại. Đã chạy typecheck, lint, 83 Vitest, build, 10 E2E (33,7 giây), npm audit 0. Lượt localhost đơn 102/91/92 ms tương ứng Chính/Chung/Chờ. Mẫu đầu Primary thật từ sự kiện DOM đến CRM 90 ms. Không xác định đây là tin nhắn mới.
 - Chưa reset cache thật, gửi tin hoặc ghi Sheets. Còn thu mẫu idle và nghiệm thu popup, focus, các tương tác Windows khả thi. Bổ sung PERFORMANCE_REPORT và TEST_REPORT, theo dõi Actions commit cuối. Có thể dùng git log -1 để xác định chính xác checkpoint.
 
+### Phase 4–7 — Nghiệm thu Windows và phục hồi thẻ Instagram
+
+- Checkpoint 811ef52 và CI thành công. Đã thu 5 lượt CPU, RAM trên 305 giây mỗi lượt, bảy mẫu thay đổi danh sách thật 88–98 ms, kiểm tra 9 dòng Primary bằng UI Automation và 30/30 lượt đồng bộ thật. Xem [hiệu năng](PERFORMANCE_REPORT.md) và [nghiệm thu](TEST_REPORT.md). Có ảnh desktop live-before.png và live-after.png trong diagnostics cục bộ.
+- Sau khi đo, cả hai trang Instagram đang hiển thị General. Chính báo IG_FOLDER_MISMATCH và đang dùng cache. Hội thoại ở Chung vẫn được xác minh. Bản chạy 811ef52 từ chối chọn lại thẻ sai. Thay đổi tiếp theo ở server/agent.ts, server/inboxConnection.ts và e2e/live-sync.spec.ts phục hồi theo thao tác bấm thẻ Chính/Chung, giữ quét nền chỉ đọc. Cập nhật LIVE_INBOX_SYNC, PERFORMANCE_REPORT, TEST_REPORT. Windows chạy lại typecheck, lint, 83 Vitest, build, 10 E2E (40,1 giây), audit 0.
+- Phiên đang sử dụng vẫn chạy backend 811ef52. Không restart khi người dùng đang có hội thoại mở. Chờ quyền trước khi thao tác chọn lại thẻ trên phiên thật. Khi người dùng sẵn sàng, đóng an toàn CRM sau khi kiểm tra bản nháp, khởi động lại qua run.bat để dùng backend mới, kiểm tra trạng thái cả ba nguồn. Không reset cache thật. Giới hạn còn lại là đo Requests có dữ liệu, sự kiện tin mới thật, crash/Restore, IME, picker trên Instagram và DPI khác. Không có yêu cầu thay đổi nghiệp vụ hay clipping.
+- Git log -1 cho mã commit checkpoint này. Kiểm tra Actions theo SHA trên feature/native-chrome-integration, không merge main.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

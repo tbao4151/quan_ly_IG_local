@@ -16,6 +16,10 @@ Tại b7ddc2d, khi mở lại Agent riêng, Primary có 9 dòng DOM và 17 dòng
 
 Nút Đồng bộ Instagram gọi `POST /inbox/sync` với body rỗng. Tác vụ chờ đợt đọc trước, đọc lại cả ba trang và xác minh từng nguồn. Không đổi tab, quét cuộn hay mở khách. Hàng đợi không nhận tác vụ đồng bộ chồng lấn. UI báo giờ đồng bộ thành công gần nhất của đủ ba nguồn, số nguồn kết nối, tên nguồn lỗi và giữ dòng cũ khi lỗi. Xem [cache](CACHE_MANAGEMENT.md).
 
+## Khi hai tab Chrome cùng hiển thị một nguồn
+
+Nếu đổi thẻ trực tiếp trong trang Instagram, tab chuyên trách Chính có thể đang hiển thị Chung hoặc ngược lại. Agent báo IG_FOLDER_MISMATCH, giữ phần đã lưu và không cấp nhãn trực tiếp cho dữ liệu sai nguồn. Khi người dùng bấm thẻ Chính hoặc Chung tại CRM, kiểm tra tài khoản và bản nháp trên cả ba trang trước khi chọn lại đúng thẻ danh sách có nhãn duy nhất. Đợi dữ liệu thay đổi, xác minh lại trang và nguồn trước khi chấp nhận. Không click dòng khách, không chuyển khách giữa hộp thư, không tự đổi thẻ trong lúc đồng bộ. Nếu đang có bản nháp, giữ nguyên và báo người dùng.
+
 ## Phạm vi
 
 Tab nền có thể bị Chrome giới hạn. Thời gian nhận tin trước khi web Instagram cập nhật DOM nằm ngoài phép đo. Dòng bị tháo khỏi DOM phải được tải lại mới có bằng chứng mới. Trong khi mất kết nối, chỉ xem dữ liệu cũ. Không có cam kết thời gian thực cho lịch sử ngoài DOM.

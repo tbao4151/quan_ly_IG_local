@@ -1,5 +1,34 @@
 # Báo cáo kiểm thử Flower CRM
 
+## Live Inbox và cache ngày 02/01/2027
+
+Baseline b7ddc2d. Khi nối lại công việc, ac710eb đã có ba commit triển khai và bốn tệp chưa commit. Đã kiểm tra source, trạng thái runtime, Git history, diff và tài liệu. Không có thay đổi đã stage hoặc stash. Hoàn thiện tại 811ef52. Không thay Native Chrome clipping, profile, xác minh hội thoại, luồng đọc và ghi đơn hoặc giao diện OrderInfoPanel.
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Primary thật | Tại baseline, 17 bản lưu đứng trước 9 dòng trực tiếp dù các dòng 1m, 37m chưa đọc đã về snapshot. Sau sửa, Windows UI Automation đối chiếu cửa sổ CRM và cây accessibility thuộc đúng document hiển thị của Agent. 9/9 dòng khớp vị trí, tên, preview, trạng thái đọc với snapshot. CRM khớp cả nhãn giờ. Một dòng ghim 11w đứng trước các dòng phút. |
+| Trạng thái | Primary, General, Requests connected, Requests trống khi đo. Sheets connected, 128 đơn. Khởi động lại giữ đăng nhập, không có cặp tên và preview trùng khi lấy mẫu. Không đọc nội dung hội thoại để tạo tin mới. |
+| Đồng bộ thủ công | 30 lượt gọi /inbox/sync thật, 30 thành công. E2E kiểm tra đúng ba nguồn, không chuyển khỏi B, bản nháp giữ nguyên, textarea còn focus. |
+| Dữ liệu thật | Dùng SELECT đo số byte tại SQLite và đối chiếu API. Không gửi tin, mở hội thoại chưa đọc, di chuyển khách, chỉnh Sheets hoặc reset cache thật. Ảnh desktop chỉ nằm trong %LOCALAPPDATA%\FlowerCRM\diagnostics. |
+| E2E localhost | A B C D → D A B C trên ba tab khi B đang mở. Có unread count, timestamp, CSS order, dòng ghim, shop trả lời, tên trùng, đổi tên, root thay thế, chuyển folder, scroll. Kiểm tra thêm nút ảo không href. Hồi quy chọn hai chiều, chọn nhanh, OrderInfoPanel, phân loại và Priority Bar. |
+| Reset thử | Hủy, xác nhận, reset liên tiếp, chặn thao tác trùng, mất nguồn, giữ bản nháp, loại phản hồi cũ đến trễ ở cửa sổ thứ hai. Vitest kiểm tra khóa nghiệp vụ nguyên vẹn, lỗi ghi, khôi phục không nhân đôi và tách shop. |
+| Kiểm tra mã cuối | Windows Node 24.15.0, PW_CHANNEL=chrome. Typecheck, lint, 83 Vitest, build, 10 E2E trong 33,7 giây và npm audit 0. |
+
+### Windows 125% và giới hạn
+
+- Hai lượt khởi động lại có kiểm tra bản nháp và không có hội thoại đang mở. Sau khi launcher trả về, Agent được quan sát ở trạng thái ẩn tại 646 và 666 ms, chuyển hiện tại 7.244 và 7.344 ms. Không thấy chuỗi ẩn hiện liên tục trong hai lần quan sát 17 giây. Không bắt được chính nhãn infobar bằng UI Automation. Không khẳng định hết nhấp nháy trước ghép. Sandbox và cảnh báo vẫn giữ nguyên.
+- Chạy run.bat liên tiếp tái sử dụng backend. Đóng rồi mở lại riêng cửa sổ App Mode giữ nguyên PID backend, Agent và Chrome cá nhân, tạo lại đúng một helper. run.bat --check xác nhận vùng cắt khớp viewport và cờ Agent hợp lệ.
+- Thử di chuyển 40 bước, resize hẹp, maximize, minimize, restore, Alt+Tab ra vào và chuyển bốn màn hình. Hit-test vùng giữa về Agent, ẩn khi thu nhỏ hoặc rời ứng dụng. Mở Note từ Đơn hàng. Cửa sổ Agent không che modal. Hộp xác nhận reset trên dữ liệu thật chỉ thử Hủy. Bấm nút Đồng bộ Instagram báo thành công và Agent không đổi bounds. Context menu trên ô tìm kiếm CRM có 12 mục, đóng bằng Escape. Dropdown đơn có 4 lựa chọn trên UI production Chrome headless, Escape đóng, chặn đường ghi. Chưa xác minh trực quan dropdown đó trên desktop.
+- Probe Windows hồ sơ thử với HTML cục bộ đạt ba kích thước vùng cắt, nhập chuỗi tiếng Việt, chọn chữ, sự kiện copy/paste, scroll và filechooser Playwright. Không dùng clipboard thật để chứa dữ liệu khách. Không coi các thử nghiệm này là xác minh bộ gõ tiếng Việt, hộp chọn file của Windows trong Instagram, emoji, sticker hoặc menu của hội thoại thật.
+- Không ép crash hay tạo popup Restore trên profile thật. Có kiểm tra khôi phục khi mất tab và khởi động sạch. Xem sự cố Restore ở lần trước trong [hotfix](NATIVE_CHROME_HOTFIX.md). Chỉ nghiệm thu DPI 125%. Không thử gửi tin thật, sửa Sheets, thao tác đổi trạng thái hoặc reset cache vận hành.
+- Xem [đo độ trễ và tài nguyên](PERFORMANCE_REPORT.md), [cách đồng bộ](LIVE_INBOX_SYNC.md) và [phạm vi reset](CACHE_MANAGEMENT.md).
+
+### Phát hiện sau khi nghiệm thu ba nguồn
+
+Lúc sử dụng sau phép đo, UI Automation nhận diện hai document đều có General được chọn, một document thuộc trang nền. Agent của Chính từ chối nhận danh sách này với IG_FOLDER_MISMATCH. Lỗi trong luồng bấm Chính trước đây là kiểm tra đúng thẻ trước cả khi cho phép người dùng khôi phục thẻ. Đã thêm khôi phục khi chọn rõ nguồn ở CRM. E2E tải lại trang Chung về Primary, xác nhận quét không tự đổi thẻ, chặn khi có draft và xác minh lại sau khi bấm Chung khi hết draft. Gắn observer ngay cả nếu lần đọc đầu sau reload sai nguồn. Không dùng phép thử này làm bằng chứng đã sửa phiên đang mở trên máy người dùng.
+
+## Các lần kiểm tra trước
+
 Ngày 01/01/2027, Windows, Node 24.15.0, npm 11.12.1, Chrome cài trên máy. Bản gốc dabf490 có 12 Vitest và 6 Playwright. Không xóa bài gốc.
 
 ## Nâng cấp giao diện và đồng bộ

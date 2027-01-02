@@ -30,6 +30,11 @@ function populate(base) {
 }
 populate(100)
 const tabs = document.querySelectorAll('[role=tab]')
+tabs[0].onclick = () => {
+  tabs[0].setAttribute('aria-selected','true')
+  tabs[1].setAttribute('aria-selected','false')
+  populate(100)
+}
 tabs[1].onclick = () => {
   tabs[0].setAttribute('aria-selected','false')
   tabs[1].setAttribute('aria-selected','true')
@@ -183,6 +188,21 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await expect(page.getByTestId('conv-item-209')).toHaveCount(0)
     await expect(page.getByTestId('conv-item-101')).toHaveAttribute('aria-current', 'true')
     await expect(primary.locator('textarea')).toHaveValue('bản nháp')
+    // A user switched the dedicated General tab to Primary in Instagram.
+    // No background scan clicks a tab. Explicit recovery is blocked by the draft.
+    // The earlier clone replaced the tab listeners. A reload also exercises
+    // observer installation on a fresh General document defaulting to Primary.
+    await general.reload()
+    await expect.poll(() => service.agent.statuses[1].errorCode).toBe('IG_FOLDER_MISMATCH')
+    await service.agent.syncInbox()
+    await expect(general.locator('[role=tab]').first()).toHaveAttribute('aria-selected','true')
+    await expect(service.agent.focusTab('general')).rejects.toThrow('nháp')
+    await primary.locator('textarea').fill('')
+    await page.getByTestId('folder-tab-general').click()
+    await expect.poll(() => service.agent.statuses[1].status).toBe('connected')
+    await expect(general.locator('[role=tab]').last()).toHaveAttribute('aria-selected','true')
+    await expect(page.getByTestId('conv-item-200')).toBeVisible()
+    await page.getByTestId('folder-tab-all').click()
     await requests.close()
     await expect.poll(() => service.agent.statuses[2].status).toBe('lost')
     await expect(service.agent.syncInbox(true)).rejects.toThrow('ba nguồn')

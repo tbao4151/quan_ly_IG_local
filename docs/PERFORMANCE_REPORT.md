@@ -1,5 +1,37 @@
 # Hiệu năng đo trên Windows
 
+## Live Inbox ngày 02/01/2027
+
+### Độ trễ
+
+Đo một lượt 5 phút với Agent thật và UI production Chrome headless riêng cùng backend. Trang đo không gửi lệnh bố trí HWND. Mốc đầu là lần MutationObserver đầu tiên của đợt thay đổi ở vùng danh sách. Mốc cuối là khung hình CRM đầu tiên kiểm tra được thứ tự, tên, preview, giờ tương đối và cờ unread của cả nguồn theo phản hồi. Chỉ lấy mẫu khi danh sách thật thay đổi. Không đưa nội dung vào log. Không đo thời gian mạng từ lúc khách gửi đến lúc Instagram cập nhật web.
+
+| Nguồn | Instagram thật, ms | E2E localhost, ms |
+|---|---|---:|
+| Primary | 90, 88, 98, 91, 93 | 102 |
+| General nền | 97, 88 | 91 |
+| Requests | Danh sách trống, không có mẫu | 92 |
+
+Bảy mẫu thật nằm trong 88–98 ms. Có thể chỉ là thay đổi nhãn giờ. Không xác định đây là tin nhắn mới. Không suy ra phân vị, cam kết dưới 2 giây hay độ trễ ngoài DOM. Phép thử E2E tạo tình huống D nhận tin nhắn, đổi preview, unread, timestamp và thứ tự ở cả ba tab. Bộ kiểm thử nút ảo native-inbox cũ trên localhost đo preview trước tại b7ddc2d 367,5 ms, sau 249,1 ms. Mốc đó tính bằng Playwright chờ assertion và khác phương pháp ở bảng. Không có mẫu trước sửa cho sự kiện tin đến thật.
+
+### CPU và bộ nhớ
+
+Windows 120 DPI, Profile 1 và Chrome Agent riêng, cùng ba nguồn. Mỗi lượt 31 mẫu cách khoảng 10 giây. CPU tính từ chênh lệch tổng giây CPU chia thời gian thực, quy theo một lõi. RAM là trung bình working set theo MiB, cộng các tiến trình con của riêng Agent, có thể đếm lặp trang dùng chung. Số liệu không bao gồm Chrome cá nhân. Cột hiện là số mẫu Agent có cờ visible. Cột focus là số mẫu foreground nằm trong cặp CRM và Agent.
+
+| Điều kiện | Giây | Hiện / focus | Agent % / MiB | Renderer % | GPU % | Backend % / MiB | Helper % / MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Trước, b7ddc2d ghép, có lúc ẩn | 305,30 | 13 / 13 | 9,617 / 1341,01 | 5,824 | 2,892 | 0,824 / 142,06 | 0,159 / 91,33 |
+| Trước, Agent tách riêng | 305,63 | 31 / 19 | 11,620 / 1147,60 | 8,154 | 2,786 | 0,721 / 137,02 | Không chạy |
+| ad227f9 ghép | 305,32 | 30 / 30 | 11,366 / 1347,53 | 7,032 | 3,720 | 0,931 / 135,75 | 0,077 / 90,05 |
+| ac710eb ghép và đồng bộ 10 giây/lần | 305,94 | 31 / 31 | 10,505 / 1327,76 | 6,256 | 3,687 | 0,909 / 144,78 | 0,077 / 91,97 |
+| 811ef52 ghép, idle | 305,91 | 31 / 31 | 11,324 / 1353,83 | 6,717 | 4,015 | 0,919 / 135,90 | 0,107 / 91,66 |
+
+Lượt idle giữ nguyên cặp cửa sổ, đồng bộ tự động và một trang CRM đo độ trễ. Trong một phần thời gian máy cũng chạy kiểm thử độc lập. Agent tách riêng dùng cùng backend và profile, không loại Playwright khỏi quá trình. Chrome có lúc thu nhỏ, các lượt khác nhau về foreground, số dòng DOM và tải hệ thống. Không dùng chênh lệch này để khẳng định CPU giảm hay tách chính xác toàn bộ chi phí của Playwright. Riêng hai tiến trình backend và helper cộng khoảng 1,026% một lõi khi idle, gồm cả Sheets. Renderer và GPU chiếm phần lớn CPU Agent. Không đổi clipping hoặc giảm tần suất đọc.
+
+MutationObserver gộp callback cho đến lần inspect tiếp theo, backend gom các nguồn bẩn sau 70 ms, kiểm tra dự phòng sau 24 nhịp rảnh. Dừng xử lý index sớm khi mã băm dữ liệu quét không đổi. Khi đổi nguồn hoặc mất kết nối, vô hiệu hóa kết quả lần trước để tránh bỏ qua lần đọc khôi phục. Không gọi API Instagram.
+
+30/30 lượt POST /inbox/sync thành công, trung bình 21,57 ms, khoảng 17–37 ms đến phản hồi cục bộ. Trong cùng lượt 305,94 giây, 15 bản ghi giữ nguyên 4.373 byte, tăng 0 byte. Bản gốc từng lưu [] 2 byte. Sau khi quan sát thêm, 22 dòng chiếm 6.407 byte, tương ứng 16 Chính và 6 Chung. Sau khi sử dụng hội thoại, vẫn có 22 dòng với 6.690 byte. Đây là byte thực của giá trị JSON SQLite, không tính cả DB hoặc RAM.
+
 ## Nâng cấp Native Chrome ngày 01/01/2027
 
 - E2E localhost trên Chrome, đo từ lúc bấm đến khi trạng thái chưa đọc đổi và backend xác nhận chọn đúng khách. Một mẫu trước nâng cấp 125,6 ms, sau Phase 3 là 76,4 ms. Tương ứng, từ lúc sửa preview trên DOM thử đến lúc CRM hiển thị là 849 và 344,3 ms. Chưa đo trên hội thoại Instagram thật.

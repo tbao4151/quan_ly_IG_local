@@ -10,7 +10,7 @@ const messages = {
   IG_ACCOUNT_MISMATCH: 'Tài khoản trong Chrome khác tài khoản shop đã lưu.',
   IG_LOADING: 'Hộp thư Instagram chưa tải xong. Chờ trang tải rồi kết nối lại.',
   IG_FOLDER_SELECTOR: 'Không xác định được thẻ hộp thư đang chọn.',
-  IG_FOLDER_MISMATCH: 'Thẻ Instagram đang mở không đúng nguồn hộp thư.',
+  IG_FOLDER_MISMATCH: 'Thẻ Instagram đang mở không đúng nguồn. Chọn lại Chính hoặc Chung trong CRM để kiểm tra.',
   IG_ROWS_SELECTOR: 'Không nhận diện đầy đủ danh sách hoặc trạng thái trống của hộp thư.',
   IG_BROWSER: 'Không khởi động được Chrome Agent. Kiểm tra cửa sổ và hồ sơ riêng.',
   IG_DOM: 'Không đọc được giao diện Instagram. Kiểm tra tab rồi kết nối lại.',
