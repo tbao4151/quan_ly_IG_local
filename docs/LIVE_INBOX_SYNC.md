@@ -12,6 +12,10 @@ Tại b7ddc2d, khi mở lại Agent riêng, Primary có 9 dòng DOM và 17 dòng
 4. Agent phát SSE hiện có, frontend đọc /inbox. Mỗi snapshot có epoch của backend và revision tăng dần. Loại phản hồi cũ kể cả khi không đổi lựa chọn. Tách phiên bản lựa chọn khỏi phiên bản dữ liệu. Zustand cập nhật danh sách, không dựng lại Chrome hay tự chọn khách đầu. Tắt scroll anchoring riêng ở danh sách CRM để đổi vị trí dòng không cuộn về đầu.
 5. Kiểm thử trong e2e/live-sync.spec.ts thay đổi thứ tự A B C D, preview, unread, timestamp và vị trí CSS trong khi B đang mở có bản nháp. Đo từ lúc cập nhật DOM đến lúc trang CRM có preview và unread mới. Kiểm tra ba nguồn, thay thế root, khách trùng tên và đổi tên.
 
+## Đồng bộ thủ công
+
+Nút Đồng bộ Instagram gọi `POST /inbox/sync` với body rỗng. Tác vụ chờ đợt đọc trước, đọc lại cả ba trang và xác minh từng nguồn. Không đổi tab, quét cuộn hay mở khách. Hàng đợi không nhận tác vụ đồng bộ chồng lấn. UI báo giờ đồng bộ thành công gần nhất của đủ ba nguồn, số nguồn kết nối, tên nguồn lỗi và giữ dòng cũ khi lỗi. Xem [cache](CACHE_MANAGEMENT.md).
+
 ## Phạm vi
 
 Tab nền có thể bị Chrome giới hạn. Thời gian nhận tin trước khi web Instagram cập nhật DOM nằm ngoài phép đo. Dòng bị tháo khỏi DOM phải được tải lại mới có bằng chứng mới. Trong khi mất kết nối, chỉ xem dữ liệu cũ. Không có cam kết thời gian thực cho lịch sử ngoài DOM.

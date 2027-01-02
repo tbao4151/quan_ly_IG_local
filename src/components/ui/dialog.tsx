@@ -68,6 +68,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string
   confirmVariant?: 'primary' | 'destructive' | 'emerald'
   loading?: boolean
+  confirmDisabled?: boolean
   onConfirm: () => void | Promise<void>
 }
 
@@ -81,6 +82,7 @@ export function ConfirmDialog({
   cancelLabel = 'Hủy',
   confirmVariant = 'primary',
   loading = false,
+  confirmDisabled = false,
   onConfirm,
 }: ConfirmDialogProps) {
   return (
@@ -110,7 +112,7 @@ export function ConfirmDialog({
             <Button
               variant={confirmVariant}
               size="md"
-              disabled={loading}
+              disabled={loading || confirmDisabled}
               onClick={() => void onConfirm()}
             >
               {loading ? 'Đang xử lý...' : confirmLabel}

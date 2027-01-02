@@ -1,64 +1,116 @@
+import { randomUUID } from 'node:crypto'
 import type { Conversation, InboxFolder } from '@/types'
 import type { Storage } from './storage'
 import { previewVersion } from './navigation'
 import { hash } from './core'
 
-type Entry = { row: Conversation; hint?: string; offset: number; at: number }
-const lifetime = 24 * 3600000
-const limit = 500
+const sources: InboxFolder[] = ['primary', 'general', 'requests']
+type Entry = { row: Conversation; hint?: string; offset: number; thread?: string }
+type Batch = { folder: InboxFolder; rows: Conversation[]; hints?: Record<string, string>; offset?: number }
+const numeric = /^\d{1,40}$/
+const accountKey = (account: string) => 'threads:' + hash(account.toLowerCase())
 
-// A hint can retire an old preview. It is never a navigation credential.
-// Only freshly verified numeric thread IDs survive a restart.
+// Hints retire obsolete previews only. A remounted button always needs fresh DOM verification.
 export class InboxIndex {
   private entries = new Map<string, Entry>()
-  private accountKey = ''
+  private key = ''
   private signature = ''
+  private bytes = 0
   constructor(private storage: Storage) {}
 
-  private restore(account: string) {
-    const key = 'threads:' + hash(account.toLowerCase())
-    if (this.accountKey === key) return
+  restore(account: string) {
+    const key = accountKey(account)
+    if (this.key === key) return
+    this.key = key
     this.entries.clear()
-    this.accountKey = key
-    for (const entry of this.storage.read<Entry[]>(key, [])) {
-      if (Date.now() - entry.at < lifetime && /^\d{1,40}$/.test(entry.row.id))
-        this.entries.set(entry.row.id, { ...entry, row: { ...entry.row, previewVersion: previewVersion(entry.row) } })
+    const saved = this.storage.read<Entry[]>(key, [])
+    this.signature = hash(saved)
+    this.bytes = this.storage.valueBytes(key)
+    for (const entry of saved) {
+      const { row, hint } = entry
+      if (!numeric.test(row.id) && !(row.readOnly && hint)) continue
+      const id = row.readOnly ? 'view:' + randomUUID() : row.id
+      const restored = { ...row, id, cached: true }
+      this.entries.set(id, { ...entry, row: { ...restored, previewVersion: previewVersion(restored) } })
     }
   }
 
-  merge(account: string, folder: InboxFolder, rows: Conversation[], hints: Record<string, string>, offset: number) {
-    this.restore(account)
-    const now = Date.now()
-    const used = new Set(rows.map(row => row.id))
+  private upsert({ folder, rows, hints = {}, offset = 0 }: Batch, binding?: { thread: string; row: string }) {
+    const used = new Set(rows.map(r => r.id))
+    const byThread = new Map<string, string>()
+    const byHint = new Map<string, Entry[]>()
+    for (const entry of this.entries.values()) {
+      if (entry.thread || numeric.test(entry.row.id)) byThread.set(entry.thread ?? entry.row.id, entry.row.id)
+      if (entry.row.folder === folder && !entry.row.cached) entry.row = { ...entry.row, cached: true }
+      if (entry.hint && !used.has(entry.row.id) && entry.row.readOnly && entry.row.cached) {
+        const group = byHint.get(entry.hint) ?? []
+        group.push(entry)
+        byHint.set(entry.hint, group)
+      }
+    }
     const keys = new Map<string, number>()
-    for (const row of rows) {
-      const hint = hints[row.id]
+    for (const r of rows) {
+      const hint = hints[r.id]
       if (hint) keys.set(hint, (keys.get(hint) ?? 0) + 1)
     }
-    for (const [id, entry] of this.entries) {
-      if (now - entry.at > lifetime) this.entries.delete(id)
-      else if (entry.row.folder === folder) entry.row = { ...entry.row, cached: true }
-    }
     for (const row of rows) {
       const hint = hints[row.id]
-      if (hint && keys.get(hint) === 1) {
-        const older = [...this.entries.values()].filter(e => e.hint === hint && !used.has(e.row.id))
-        if (older.length === 1 && older[0].row.readOnly) this.entries.delete(older[0].row.id)
+      const thread = !row.readOnly ? row.id : binding?.row === row.id ? binding.thread : this.entries.get(row.id)?.thread
+      const candidates = byHint.get(hint)
+      if (hint && candidates?.length && candidates.length === keys.get(hint) &&
+          (candidates.length === 1 || candidates.every(c => !c.thread))) {
+        for (const candidate of candidates) {
+          if (!thread || !candidate.thread || candidate.thread === thread) this.entries.delete(candidate.row.id)
+        }
+        byHint.delete(hint)
       }
+      const prior = thread && byThread.get(thread)
+      if (prior) this.entries.delete(prior)
       this.entries.delete(row.id)
-      this.entries.set(row.id, { row, hint, offset, at: now })
+      this.entries.set(row.id, { row, hint, offset, thread })
     }
-    while (this.entries.size > limit) this.entries.delete(this.entries.keys().next().value!)
-    // Do not persist previews, avatars, signed URLs or ephemeral button keys.
-    const durable = [...this.entries.values()].filter(e => /^\d{1,40}$/.test(e.row.id))
-      .map(({ row, at, offset }) => ({
-        row: { id: row.id, displayName: row.displayName, folder: row.folder, cached: true,
-          lastMessageAt: row.lastMessageAt, lastMessageDirection: 'unknown', lastMessagePreview: '',
-          unread: row.unread, instagramUrl: '' }, offset, at: Math.floor(at / 3600000) * 3600000,
-      }))
-    const signature = hash(durable)
-    if (this.signature !== signature) this.storage.write(this.accountKey, durable)
+  }
+
+  private persist() {
+    // Whitelist metadata. No message text, signed URLs or DOM identifiers on disk.
+    const saved = sources.flatMap(folder => this.rows(folder)).map(row => {
+      const { hint, offset, thread } = this.entries.get(row.id)!
+      return {
+        row: {
+          id: row.readOnly ? '' : row.id, readOnly: row.readOnly, displayName: row.displayName, folder: row.folder,
+          cached: true, lastMessageAt: row.lastMessageAt, lastMessageDirection: 'unknown',
+          lastMessagePreview: '', unread: row.unread, unreadCount: row.unreadCount, instagramUrl: '',
+        },
+        hint, offset, thread,
+      }
+    })
+    const signature = hash(saved)
+    if (signature === this.signature) return
+    this.storage.write(this.key, saved)
     this.signature = signature
+    this.bytes = this.storage.valueBytes(this.key)
+  }
+
+  merge(account: string, folder: InboxFolder, rows: Conversation[], hints: Record<string, string>, offset: number,
+    binding?: { thread: string; row: string }) {
+    this.restore(account)
+    this.upsert({ folder, rows, hints, offset }, binding)
+    this.persist()
+  }
+
+  // Stage the replacement first. One SQLite statement atomically replaces just this shop's cache.
+  replace(account: string, batches: Batch[], binding?: { thread: string; row: string }) {
+    const next = new InboxIndex(this.storage)
+    next.key = accountKey(account)
+    for (const batch of batches) next.upsert(batch, binding)
+    next.persist()
+    return next
+  }
+
+  get summary() {
+    const counts = { primary: 0, general: 0, requests: 0 }
+    for (const { row } of this.entries.values()) counts[row.folder]++
+    return { ...counts, total: this.entries.size, bytes: this.bytes }
   }
 
   offset(id: string) { return this.entries.get(id)?.offset }

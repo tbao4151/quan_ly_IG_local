@@ -11,6 +11,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
+import { InstagramData } from './InstagramData'
 import { toast } from 'sonner'
 import type {
   AgentConnectionStatus,
@@ -537,6 +538,8 @@ export function SettingsScreen() {
               Mở hội thoại có thể khiến Instagram đánh dấu đã xem.
             </div>
           </section>
+
+          <InstagramData />
 
           {/* 9.3 Notifications & Voice */}
           <section

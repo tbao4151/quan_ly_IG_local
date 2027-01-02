@@ -61,7 +61,7 @@ export function connectWorkspace(live: Live) {
       const { settings, links, agent, sheets, items } = patch
       if (settings && links) useSettingsStore.setState({ settings, manualLinks: links })
       if (agent) {
-        useAgentStore.setState({ native: !!agent.native, counts: agent.counts, syncedAt: agent.syncedAt, syncing: agent.syncing })
+        useAgentStore.setState({ native: !!agent.native, counts: agent.counts, cache: agent.cache, syncedAt: agent.syncedAt, syncing: agent.syncing })
         const old = useInboxStore.getState()
         const previous = new Map(old.conversations.map((c) => [c.id, c]))
         const conversations = agent.conversations.map((c) => {
@@ -115,7 +115,9 @@ export function connectWorkspace(live: Live) {
       const error = 'Mất kết nối backend. Dữ liệu có thể đã cũ. Đang kết nối lại…'
       queue.length = 0
       speech.cancel()
+      useAgentStore.setState({ syncing: false })
       useInboxStore.setState({ loadingConversations: false, error, verifiedId: null,
+        conversations: useInboxStore.getState().conversations.map(row => ({ ...row, cached: true })),
         selectedConversationId: null, navigationError: error })
       useOrdersStore.setState({ loading: false, error })
       useSettingsStore.setState({ sheetsConnection: { status: 'error', message: error } })

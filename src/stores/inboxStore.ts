@@ -103,6 +103,10 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   selectConversation: async (id, options) => {
     const live = getServices().live
     const current = get().conversations.find(c => c.id === id)
+    if (current?.cached && current.readOnly && !current.lastMessagePreview && live) {
+      toast.info('Dòng đã lưu chưa có mã hội thoại. Hãy chọn trực tiếp trong danh sách Instagram.')
+      return
+    }
     if (current?.previewVersion && live) {
       const ticket = ++navigationTicket
       set({ requestedId: current.id, loadingMessagesId: current.id, navigationError: null })

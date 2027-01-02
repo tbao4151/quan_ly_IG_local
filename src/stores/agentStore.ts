@@ -28,10 +28,11 @@ const DEFAULT_SOURCES: Record<InboxFolder, AgentSourceState> = {
 
 export interface AgentState {
   native: boolean
+  cache?: import('@/services/live').Snapshot['agent']['cache']
   syncedAt?: string
   syncing?: boolean
   requesting: boolean
-  syncInbox: () => Promise<void>
+  syncInbox: (reset?: boolean) => Promise<void>
   counts?: import('@/services/live').Snapshot['agent']['counts']
   sources: Record<InboxFolder, AgentSourceState>
   loading: boolean
@@ -45,15 +46,15 @@ export interface AgentState {
 export const useAgentStore = create<AgentState>((set, get) => ({
   native: false,
   requesting: false,
-  syncInbox: async () => {
+  syncInbox: async (reset = false) => {
     const live = getServices().live
     if (!live || get().requesting || get().syncing) return
     set({ requesting: true })
     try {
-      const result = await live.syncInbox()
+      const result = await live.syncInbox(reset)
       const failed = result.statuses.filter(s => s.status !== 'connected')
       if (failed.length) toast.error('Chưa đồng bộ được ' + failed.map(s => FOLDER_SHORT_LABELS[s.source]).join(', ') + '. Xem trạng thái trong Cài đặt.')
-      else toast.success('Đã đồng bộ Instagram từ 3 nguồn đang tải.')
+      else toast.success(reset ? 'Đã reset cache và nạp các dòng đang có trên Instagram.' : 'Đã đồng bộ Instagram từ 3 nguồn đang tải.')
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Không đồng bộ được Instagram.')
     } finally {

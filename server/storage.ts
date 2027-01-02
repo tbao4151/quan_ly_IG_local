@@ -29,10 +29,13 @@ export class Storage {
   write(key: string, value: unknown) {
     this.db.prepare('INSERT OR REPLACE INTO kv VALUES(?,?,?)').run(key, JSON.stringify(value), Date.now())
   }
+  valueBytes(key: string) {
+    const record = this.db.prepare('SELECT length(CAST(v AS BLOB)) AS bytes FROM kv WHERE k=?').get(key)
+    return Number(record?.bytes ?? 0)
+  }
   prune() {
     const day = 86400000,
       now = Date.now()
-    this.db.prepare("DELETE FROM kv WHERE k LIKE 'threads:%' AND updated<?").run(now - day)
     this.db.prepare("DELETE FROM kv WHERE k LIKE 'seen:%' AND updated<?").run(now - day * 30)
     this.db
       .prepare(

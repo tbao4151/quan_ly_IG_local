@@ -22,6 +22,7 @@ interface Orders {
   state: SheetsConnectionState
 }
 interface Inbox {
+  cache?: Record<Conversation['folder'] | 'total' | 'bytes', number>
   syncedAt?: string
   syncing?: boolean
   revision?: number
@@ -51,7 +52,7 @@ export interface Update {
 }
 export interface Live {
   openNative: (row: Conversation, order?: Order) => Promise<{ id: string; selectionVersion: number }>
-  syncInbox: () => Promise<Inbox>
+  syncInbox: (reset?: boolean) => Promise<Inbox>
   refreshSelection: () => Promise<void>
   focusTab: (source: Conversation['folder']) => Promise<unknown>
   place: (placement: Placement) => Promise<{ state: DockState }>
@@ -250,8 +251,8 @@ export function createLiveServices(): AppServices {
     isMock: false,
     live: {
       place: (input) => post('/native', input),
-      syncInbox: async () => {
-        const agent = await post<Inbox>('/inbox/sync')
+      syncInbox: async (reset = false) => {
+        const agent = reset ? await post<Inbox>('/inbox/reset', { confirm: true }) : await post<Inbox>('/inbox/sync')
         apply({ agent })
         return agent
       },

@@ -35,6 +35,7 @@ it('keeps a preview local and rejects actions without posting a command', async 
     await expect(service.inbox.sendMessage(id, { text: 'Test' })).rejects.toThrow('xem trước')
     await expect(service.live!.openNative(rows[0])).rejects.toThrow('kết nối')
     await expect(service.live!.focusTab('primary')).rejects.toThrow('kết nối')
+    await expect(service.live!.syncInbox(true)).rejects.toThrow('kết nối')
     await expect(service.live!.syncInbox()).rejects.toThrow('kết nối')
     await expect(service.live!.place({ mode: 'hide' })).rejects.toThrow('kết nối')
     expect(fetch).not.toHaveBeenCalled()

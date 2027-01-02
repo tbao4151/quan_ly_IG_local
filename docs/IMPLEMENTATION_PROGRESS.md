@@ -133,6 +133,10 @@ Lượt kiểm tra Windows phase 1 đạt typecheck, lint, 78 Vitest, build, 10 
 
 Commit 661dad3 đã qua GitHub Actions. Nút Đồng bộ Instagram đọc ba trang qua /inbox/sync, đợi lần quét đang chạy và khóa tác vụ trùng ở cả hai phía. Không reload, focusTab, gọi Sheets hoặc click dòng. Lưu giờ đồng bộ đủ ba nguồn và trạng thái lỗi. E2E giữ hội thoại, focus DOM và bản nháp sau khi sync. Typecheck, lint, 78 Vitest, build, 10 E2E (29,1 giây), audit 0. Trước nâng cấp lưu trữ, SQLite thật chỉ có một giá trị threads:* là mảng trống 2 byte, các nút ảo không sống qua restart.
 
+### Live Inbox 3 — Cache
+
+CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CACHE_MANAGEMENT.md). Bỏ dọn threads sau 24 giờ cả trong index lẫn SQLite, bỏ giới hạn loại bỏ dòng cũ tự động. Chỉ giữ metadata rút gọn trên đĩa. Cài đặt hiển thị số dòng, byte SQLite, trạng thái, thời gian, nút đồng bộ và xác nhận reset. Thay nguyên tử một giá trị sau khi xác minh ba DOM, giữ dữ liệu nếu bị chặn. Windows sau khởi động mới đọc 15 dòng, 4.373 byte, khớp truy vấn SQLite chỉ đọc, cả ba nguồn connected. Không reset thật. Fixture đã thử hủy, reset liên tiếp, mất nguồn, khóa song song, lỗi ghi, giữ bản nháp, khóa nghiệp vụ, khôi phục. Đạt typecheck, lint, 81 Vitest, build, 10 E2E (33,8 giây) và audit 0. Đang đo CPU và nghiệm thu Windows.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

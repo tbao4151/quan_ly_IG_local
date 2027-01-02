@@ -57,6 +57,10 @@ export class Agent {
     private log?: (code: string, navigation?: NavigationReport) => void,
   ) {
     this.index = new InboxIndex(store)
+    if (this.native && this.account()) {
+      this.index.restore(this.account())
+      for (const f of folders) this.rows.set(f, this.index.rows(f))
+    }
     this.queue = new CommandQueue(store)
     for (const f of folders) this.status(f, 'disconnected', 'Chưa mở Chrome.')
   }
@@ -88,6 +92,7 @@ export class Agent {
   private revision = 0
   get snapshot() {
     return {
+      cache: this.native ? this.index.summary : undefined,
       syncedAt: this.syncedAt,
       syncing: this.syncing,
       epoch: this.epoch,
@@ -203,7 +208,7 @@ export class Agent {
         prior &&
         direction === 'incoming' &&
         row.lastMessagePreview &&
-        ((old &&
+        ((old && old.lastMessagePreview &&
           hash([old.lastMessageAt, old.lastMessagePreview]) !== key &&
           (!old.lastMessageAt || row.lastMessageAt >= old.lastMessageAt)) ||
           (!old &&
@@ -218,7 +223,7 @@ export class Agent {
     })
     if (this.native) for (const row of next) row.previewVersion = previewVersion(row)
     if (this.native) {
-      this.index.merge(account, f, next, state.hints ?? {}, state.offset ?? 0)
+      this.index.merge(account, f, next, state.hints ?? {}, state.offset ?? 0, this.confirmed)
       for (const source of folders) {
         if (source === f || this.states.get(source)?.status === 'connected')
           this.rows.set(source, this.index.rows(source))
@@ -432,7 +437,7 @@ export class Agent {
           if (!page || this.states.get(f)?.status !== 'connected') continue
           try {
             const state = await this.read(f)
-            if (state.draft || state.thread || this.busy || generation !== this.batchGeneration) continue
+            if (state.visible || state.draft || state.thread || this.busy || generation !== this.batchGeneration) continue
             const issue = validateInbox(state, this.account(), f)
             if (issue) {
               if (issue === 'IG_LOADING' && round < 8) next.push(f)
@@ -464,15 +469,60 @@ export class Agent {
   private syncedAt?: string
   private syncing = false
 
-  async syncInbox() {
+  private async rebuildCache() {
+    const account = this.account()
+    const states = new Map<InboxFolder, Visible>()
+    for (const f of folders) {
+      try {
+        const state = await this.read(f)
+        const issue = validateInbox(state, account, f)
+        if (issue) throw new InboxFailure(issue)
+        states.set(f, state)
+      } catch (e) {
+        if (!this.paused) this.fail(f, inboxError(e))
+        throw new SafeError('Chưa đọc được cả ba nguồn. Cache được giữ nguyên.')
+      }
+    }
+    ensure(!this.closing && !this.paused && account === this.account() &&
+      this.statuses.every(s => s.status === 'connected'), 'Kết nối đã thay đổi. Cache được giữ nguyên.')
+    const selected = this.selected
+    const active = this.activeSource && states.get(this.activeSource)
+    ensure(!selected || (active && active.rows.some(row => row.id === selected) && this.actual(active) === selected),
+      'Hãy để dòng hội thoại đang mở trong danh sách Instagram rồi thử lại. Cache được giữ nguyên.')
+    const batches = folders.map(folder => {
+      const { rows, hints, offset } = states.get(folder)!
+      return { folder, hints, offset, rows: rows.map(row => ({ ...row, previewVersion: previewVersion(row) })) }
+    })
+    try {
+      this.index = this.index.replace(account, batches, this.confirmed)
+    } catch {
+      throw new SafeError('Không ghi được cache Instagram. Kiểm tra dung lượng và quyền ghi cục bộ.')
+    }
+    this.observed.clear()
+    this.stats.clear()
+    this.messages.clear()
+    for (const f of folders) {
+      this.rows.set(f, this.index.rows(f))
+      this.track(f, states.get(f)!)
+    }
+    this.syncedAt = iso()
+    this.publish('conversation.updated')
+  }
+
+  async syncInbox(reset = false) {
     ensure(this.native && !this.closing && !this.busy, 'Đang xử lý hộp thư. Hãy đợi thao tác hiện tại kết thúc.')
     ensure(!this.paused && this.context, 'Cần kết nối lại Instagram trước khi đồng bộ.')
+    if (reset) {
+      ensure(this.statuses.every(s => s.status === 'connected'), 'Kết nối đủ ba nguồn trước khi reset. Cache được giữ nguyên.')
+      this.cancelBatch()
+    }
     this.syncing = true
     this.publish('browser.status.changed')
     const previous = this.pending
-    this.pending = (async () => {
+    const operation = (async () => {
       await previous
-      if (this.closing || this.paused) return
+      ensure(!this.closing && !this.paused, 'Đồng bộ bị gián đoạn. Hãy kiểm tra Chrome.')
+      if (reset) return this.rebuildCache()
       this.dirty = new Set(folders)
       await this.scan()
     })().finally(() => {
@@ -480,7 +530,9 @@ export class Agent {
       this.publish('browser.status.changed')
       if (this.dirty.size) this.scheduleRefresh()
     })
-    await this.pending
+    // A rejected replacement must not poison subsequent navigation or shutdown.
+    this.pending = operation.catch(() => {})
+    await operation
     return this.snapshot
   }
 
