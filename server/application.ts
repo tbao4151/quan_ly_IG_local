@@ -26,6 +26,8 @@ import {
   hash,
 } from './core'
 
+declare const __FLOWER_BUILD__: string
+
 export function application(options: {
   port: number
   directory: string
@@ -61,6 +63,7 @@ export function application(options: {
   )
   const timers: NodeJS.Timeout[] = []
   const snapshot = () => ({
+    build: typeof __FLOWER_BUILD__ === 'string' ? __FLOWER_BUILD__ : 'unbundled',
     settings,
     links,
     sheets: sheets.snapshot,
@@ -75,7 +78,8 @@ export function application(options: {
   if (agent.native) route('/native', placement, async (input) => ({
     state: await dock.update(agent.needsBrowserUI ? { mode: 'detach' } : input, agent.browserReady),
   }))
-  if (agent.native) route('/native/tab', z.strictObject({ source: folder }), ({ source }) => agent.focusTab(source))
+  if (agent.native) route('/native/tab', z.strictObject({ source: folder, intent: openSchema.shape.intent }),
+    ({ source, intent }) => agent.focusTab(source, intent))
   if (agent.native) route('/native/open', openSchema, input => agent.openNative(input))
   route('/snapshot', empty, snapshot)
   if (agent.native) route('/inbox/reset', z.strictObject({ confirm: z.literal(true) }), () => agent.syncInbox(true))

@@ -79,6 +79,9 @@ export function connectWorkspace(live: Live) {
         for (const status of agent.statuses) useAgentStore.getState().applyState(status)
         useInboxStore.setState({
           conversations,
+          verifiedFolder: agent.verifiedFolder ?? null,
+          folderTab: agent.native && !old.requestedFolder && old.folderTab !== 'all' && agent.verifiedFolder
+            ? agent.verifiedFolder : old.folderTab,
           selectedConversationId: agent.native && old.requestedId ? old.selectedConversationId : id,
           verifiedId: id,
           selectionVersion: late ? old.selectionVersion : agent.selectionVersion ?? 0,

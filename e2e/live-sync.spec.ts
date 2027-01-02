@@ -110,8 +110,12 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
       links[3].style.order = '-1'
       links[3].querySelector('span')!.textContent = 'You: answer'
     })
-    await expect(items.first()).toHaveAttribute('data-testid','conv-item-100')
-    await expect(items.nth(1)).toContainText('You: answer')
+    // Newer General and Requests heads precede the older pinned Primary
+    // head in All. Within Primary, the pin must stay above the outgoing row.
+    await expect(items.first()).toHaveAttribute('data-testid','conv-item-203')
+    const primaryRows = page.locator('[data-testid^="conv-item-1"]')
+    await expect(primaryRows.first()).toHaveAttribute('data-testid','conv-item-100')
+    await expect(primaryRows.nth(1)).toContainText('You: answer')
     await general.evaluate(() => {
       const nav = document.querySelector('[role=navigation]')!
       const next = nav.cloneNode(true) as HTMLElement
@@ -202,7 +206,47 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await expect.poll(() => service.agent.statuses[1].status).toBe('connected')
     await expect(general.locator('[role=tab]').last()).toHaveAttribute('aria-selected','true')
     await expect(page.getByTestId('conv-item-200')).toBeVisible()
-    await page.getByTestId('folder-tab-all').click()
+    const folder = (source: string) => page.getByTestId('folder-tab-' + source)
+    const check = async (source: string) => {
+      await expect(folder(source)).toHaveAttribute('aria-selected', 'true')
+      await expect.poll(() => service.agent.snapshot.verifiedFolder).toBe(source)
+      await expect.poll(() => service.agent.statuses.map(s => s.status)).toEqual(Array(3).fill('connected'))
+    }
+    await check('general')
+    await folder('requests').click()
+    await check('requests')
+    await page.evaluate(() => {
+      for (const name of ['primary', 'general', 'primary', 'requests', 'primary'])
+        document.querySelector<HTMLButtonElement>('[data-testid=folder-tab-' + name + ']')!.click()
+    })
+    await check('primary')
+    await expect(folder('primary')).toHaveAttribute('aria-busy', 'false')
+    const client = randomUUID()
+    await service.agent.focusTab('primary', { client, sequence: 2 })
+    await expect(service.agent.focusTab('general', { client, sequence: 1 })).rejects.toThrow('IG_SUPERSEDED')
+    // Headless contexts normally expose every target as visible. Model the
+    // real inactive tab for this fixture only and leave its document in place.
+    await general.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+      document.querySelector('textarea')!.remove()
+    })
+    await primary.evaluate(() => history.pushState({}, '', '/direct/inbox/'))
+    const identities = service.agent.snapshot.sourcePageIdentity!
+    if (!identities.primary?.id || !identities.general?.id || !identities.requests?.id)
+      throw new Error('Missing target identity')
+    await primary.getByRole('tab', { name: 'General' }).click()
+    await check('general')
+    expect(service.agent.snapshot.visibleInstagramPage).toBe(identities.primary.id)
+    expect(service.agent.snapshot.sourcePageIdentity!.primary?.id).toBe(identities.general.id)
+    await expect(general.locator('[role=tab]').first()).toHaveAttribute('aria-selected','true')
+    await expect(page.getByTestId('conv-item-200')).toBeVisible()
+    await expect(page.getByTestId('conv-item-100')).toHaveCount(0)
+    await folder('all').click()
+    await primary.getByRole('tab', { name: 'Primary' }).click()
+    await expect.poll(() => service.agent.snapshot.verifiedFolder).toBe('primary')
+    await expect.poll(() => service.agent.statuses.every(s => s.status === 'connected')).toBe(true)
+    await expect(folder('all')).toHaveAttribute('aria-selected','true')
+    await general.evaluate(() => Reflect.deleteProperty(document, 'hidden'))
     await requests.close()
     await expect.poll(() => service.agent.statuses[2].status).toBe('lost')
     await expect(service.agent.syncInbox(true)).rejects.toThrow('ba nguồn')
@@ -213,6 +257,11 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await reset.click()
     await expect(confirm).toBeDisabled()
     await page.getByRole('button', { name: 'Hủy' }).click()
+    await service.agent.connect()
+    await service.agent.focusTab('requests')
+    expect(service.agent.snapshot.sourcePageIdentity!.requests?.id).not.toBe(identities.requests.id)
+    expect(service.agent.statuses.every(s => s.status === 'connected')).toBe(true)
+    expect(context.pages()).toHaveLength(3)
   } finally {
     await service.stop()
   }

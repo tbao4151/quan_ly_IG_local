@@ -151,6 +151,13 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - Phiên đang sử dụng vẫn chạy backend 811ef52. Không restart khi người dùng đang có hội thoại mở. Chờ quyền trước khi thao tác chọn lại thẻ trên phiên thật. Khi người dùng sẵn sàng, đóng an toàn CRM sau khi kiểm tra bản nháp, khởi động lại qua run.bat để dùng backend mới, kiểm tra trạng thái cả ba nguồn. Không reset cache thật. Giới hạn còn lại là đo Requests có dữ liệu, sự kiện tin mới thật, crash/Restore, IME, picker trên Instagram và DPI khác. Không có yêu cầu thay đổi nghiệp vụ hay clipping.
 - Git log -1 cho mã commit checkpoint này. Kiểm tra Actions theo SHA trên feature/native-chrome-integration, không merge main.
 
+### 2027-01-02 · Đồng bộ hai chiều, phase 1–2 và 4
+
+- Nhận nhánh feature/native-chrome-integration sạch ở 5cbe30d. Runtime 811ef52 khởi động trước build mới, UI giống nhau. Kiểm tra không có lệnh hoặc bản nháp, dừng và chạy lại qua run.bat. Bản 5cbe30d kết nối 3/3 và Sheets. Trước đó hai trang cùng chọn General, Primary chỉ còn cache. Bộ lọc đổi ngay trên click và định tuyến cố định theo nguồn cũ của page, xem LIVE_INBOX_SYNC.md.
+- Đã sửa server/agent.ts, application.ts, folderSync.ts, stores/inboxStore, services/live, workspace, InboxScreen, ConversationListPanel. Định danh trang theo target, đổi ánh xạ sau khi xác minh DOM, phục hồi trang nền, tuần tự hóa ý định chọn nguồn và khách. Tất cả giữ thứ tự nội nguồn và ghép theo thời gian đáng tin cậy. vite.config.ts và main.tsx cho phép kiểm tra phiên bản thực.
+- Windows chạy typecheck, lint, 84 Vitest, build, 10 E2E Chrome (38,3 giây), audit 0. Các bài mới ở inboxIndex.test, live.test và live-sync.spec. Lượt riêng 101/105/95 ms từ thay đổi fixture đến UI. Chưa phải đo tin đến thật. Đã thu mẫu docked 305 giây trên bản cũ, đang đo tách cửa sổ.
+- Tiếp theo kiểm tra Actions của checkpoint này bằng git log -1, build lại ở HEAD sạch và restart có kiểm tra bản nháp. Nghiệm thu UIA trên Windows, phase 3–7, thu ảnh chỉ cục bộ và cập nhật báo cáo. Không ghi Sheets, không gửi tin hay reset cache thật.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

@@ -20,6 +20,9 @@ export interface InboxState {
   conversations: Conversation[]
   messagesByConversation: Record<string, Message[]>
   selectedConversationId: string | null
+  requestedFolder: Conversation['folder'] | null
+  verifiedFolder: Conversation['folder'] | null
+  selectFolder: (tab: FolderTab) => Promise<void>
   folderTab: FolderTab
   priorityFilter: PriorityFilter | null
   searchQuery: string
@@ -57,6 +60,8 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   conversations: [],
   messagesByConversation: {},
   selectedConversationId: null,
+  requestedFolder: null,
+  verifiedFolder: null,
   folderTab: 'all',
   priorityFilter: null,
   searchQuery: '',
@@ -109,7 +114,7 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     }
     if (current?.previewVersion && live) {
       const ticket = ++navigationTicket
-      set({ requestedId: current.id, loadingMessagesId: current.id, navigationError: null })
+      set({ requestedFolder: null, requestedId: current.id, loadingMessagesId: current.id, navigationError: null })
       try {
         const verified = await live.openNative(current)
         if (ticket !== navigationTicket) return
@@ -254,7 +259,29 @@ export const useInboxStore = create<InboxState>((set, get) => ({
     }
   },
 
-  setFolderTab: (folderTab) => set({ folderTab }),
+  selectFolder: async (tab) => {
+    const live = getServices().live
+    if (tab === 'all' || !live) return get().setFolderTab(tab)
+    const ticket = ++navigationTicket
+    set({ requestedFolder: tab, requestedId: null, loadingMessagesId: null })
+    try {
+      await live.focusTab(tab)
+      if (ticket === navigationTicket && get().verifiedFolder === tab) set({ folderTab: tab })
+    } catch (e) {
+      if (ticket !== navigationTicket) return
+      if (e instanceof Error && !e.message.startsWith('[IG_SUPERSEDED]')) toast.error(e.message)
+      await live.refreshSelection().catch(() => {})
+    } finally {
+      if (ticket === navigationTicket) {
+        const { folderTab, verifiedFolder } = get()
+        set({ requestedFolder: null, folderTab: folderTab === 'all' ? 'all' : verifiedFolder ?? folderTab })
+      }
+    }
+  },
+  setFolderTab: (folderTab) => {
+    if (get().requestedFolder) navigationTicket++
+    set({ folderTab, requestedFolder: null })
+  },
   togglePriorityFilter: (filter) => set((s) => ({ priorityFilter: s.priorityFilter === filter ? null : filter })),
   clearPriorityFilter: () => set({ priorityFilter: null }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),

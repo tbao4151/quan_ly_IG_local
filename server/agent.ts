@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { BrowserContext, Page } from 'playwright'
+import { mergedInbox, restoreList } from './folderSync'
 import { InboxIndex } from './inboxIndex'
 import { scrollList } from './scrollList'
 import { inboxUrl, requestsUrl, launchAgentBrowser } from './agentBrowser'
@@ -32,6 +33,13 @@ export class Agent {
   }
   private context?: BrowserContext
   private activeSource?: InboxFolder
+  private verifiedFolder?: InboxFolder
+  private readonly evidence = new WeakMap<Page, {
+    folder?: InboxFolder; visible: boolean; verified: boolean; draft: boolean; checkedAt: number
+  }>()
+  private sourceOf(page: Page) {
+    return folders.find(f => this.pages.get(f) === page)
+  }
   private pages = new Map<InboxFolder, Page>()
   private states = new Map<InboxFolder, AgentSourceState>()
   private rows = new Map<InboxFolder, Conversation[]>()
@@ -76,7 +84,7 @@ export class Agent {
       ids.add(c.id)
     }
     const unique = all.filter((c) => !duplicates.has(c.id))
-    return this.native ? [...unique.filter(c => !c.cached), ...unique.filter(c => c.cached)] : unique
+    return this.native ? mergedInbox(unique) : unique
   }
   get browserReady() {
     return !!this.context && !this.closing && !this.starting
@@ -89,11 +97,19 @@ export class Agent {
     return this.localBrowser ? !!this.localBrowser.native : process.platform === 'win32' && !!process.env.FLOWER_NATIVE
   }
   private readonly listChanges: Partial<Record<InboxFolder, number>> = {}
+  private readonly listApplied: Partial<Record<InboxFolder, number>> = {}
   private readonly epoch = randomUUID()
   private revision = 0
   get snapshot() {
     return {
+      verifiedFolder: this.verifiedFolder,
+      visibleInstagramPage: this.verifiedFolder && this.pageIds.get(this.pages.get(this.verifiedFolder)!)?.id,
+      sourcePageIdentity: this.native ? Object.fromEntries(folders.map(f => {
+        const page = this.pages.get(f)
+        return [f, page && !page.isClosed() ? { ...this.pageIds.get(page), ...this.evidence.get(page) } : null]
+      })) : undefined,
       listChanges: { ...this.listChanges },
+      listApplied: { ...this.listApplied },
       cache: this.native ? this.index.summary : undefined,
       syncedAt: this.syncedAt,
       syncing: this.syncing,
@@ -121,6 +137,7 @@ export class Agent {
     this.states.set(source, { source, status, message, errorCode, updatedAt: iso() })
     if (errorCode) this.log?.(source + '_' + errorCode)
     if (status !== 'connected') {
+      if (source === this.verifiedFolder) this.verifiedFolder = undefined
       if (this.rows.get(source)?.some(r => r.id === this.selected)) {
         this.selectionVersion++
         this.selected = null
@@ -149,7 +166,11 @@ export class Agent {
     const page = this.pages.get(f)
     ensure(page && !page.isClosed(), 'Tab đã đóng. Nhấn Kết nối lại.')
     try {
-      return await inspect(page, this.origin, intent, this.native)
+      const state = await inspect(page, this.origin, intent, this.native)
+      ensure(this.pages.get(f) === page && !page.isClosed(), 'Trang Instagram đã đổi.')
+      this.evidence.set(page, { visible: !!state.visible, folder: state.folder, draft: !!state.draft,
+        verified: !validateInbox(state, this.account(), f), checkedAt: Date.now() })
+      return state
     } catch (e) {
       if (e instanceof Verification) {
         this.halt()
@@ -234,6 +255,7 @@ export class Agent {
     } else this.rows.set(f, next)
     const reorderedOrEdited = JSON.stringify(this.rows.get(f)) !== JSON.stringify(prior)
     if (reorderedOrEdited) {
+      this.listApplied[f] = Date.now()
       const at = state.mutationAt
       if (typeof at === 'number' && Number.isSafeInteger(at) && at > 0 && at <= Date.now()) this.listChanges[f] = at
       else delete this.listChanges[f]
@@ -281,6 +303,7 @@ export class Agent {
         this.confirmed = undefined
         this.selected = null
         this.activeSource = undefined
+        this.verifiedFolder = undefined
         this.unverified = false
         this.verificationError = undefined
         this.selectionVersion++
@@ -289,10 +312,10 @@ export class Agent {
       })
     }
     for (const f of folders) {
-      let page = this.pages.get(f)
-      if (!page || page.isClosed()) {
+      const existing = this.pages.get(f)
+      if (!existing || existing.isClosed()) {
         const initialUrl = f === 'requests' ? requestsUrl : inboxUrl
-        page =
+        const page =
           this.context
             .pages()
             .find(
@@ -302,14 +325,18 @@ export class Agent {
             ) ?? (await this.context.newPage())
         this.pages.set(f, page)
         page.on('close', () => {
-          if (!this.closing) this.fail(f, 'IG_TAB_LOST')
+          const f = this.sourceOf(page)
+          if (!this.closing && f) this.fail(f, 'IG_TAB_LOST')
         })
         page.on('domcontentloaded', () => {
-          if (page) this.observedPages.delete(page)
+          const f = this.sourceOf(page)
+          if (!f) return
+          this.observedPages.delete(page)
           this.dirty.add(f)
         })
         page.on('framenavigated', (frame) => {
-          if (frame === page?.mainFrame()) {
+          const f = this.sourceOf(page)
+          if (f && frame === page.mainFrame()) {
             if (this.native && this.activeSource === f && this.confirmed && !this.commanding &&
                 !frame.url().split(/[?#]/)[0].replace(/\/$/, '').endsWith('/t/' + this.confirmed.thread)) {
               this.selected = null
@@ -325,12 +352,15 @@ export class Agent {
         })
         if (this.native) await page.exposeFunction('flowerActivated', () => {
           if (this.paused || this.closing || !page?.url().startsWith(this.origin + '/direct/')) return
-          if (this.pages.get(f) !== page) return
+          const f = this.sourceOf(page)
+          if (!f) return
           this.activeSource = f
           this.dirty.add(f)
           this.scheduleRefresh()
         })
         await page.exposeFunction('flowerChanged', () => {
+          const f = this.sourceOf(page)
+          if (!f) return
           this.dirty.add(f)
           this.scheduleRefresh()
         })
@@ -364,7 +394,7 @@ export class Agent {
     }
   }
   private pageSequence = 0
-  private pageIds = new WeakMap<Page, { id: number; windowId: number | null }>()
+  private pageIds = new WeakMap<Page, { id: number; windowId: number | null; target?: string }>()
   private observedPages = new WeakSet<Page>()
   private async observe(page: Page) {
     if (this.native && !this.observedPages.has(page)) {
@@ -374,7 +404,9 @@ export class Agent {
       try {
         if (!this.pageIds.has(page)) {
           const info = await session.send('Browser.getWindowForTarget').catch(() => null)
-          this.pageIds.set(page, { id: ++this.pageSequence, windowId: info?.windowId ?? null })
+          const target = await session.send('Target.getTargetInfo').catch(() => null)
+          this.pageIds.set(page, { id: ++this.pageSequence, windowId: info?.windowId ?? null,
+            target: target && hash(target.targetInfo.targetId).slice(0, 12) || undefined })
         }
         await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
         this.observedPages.add(page)
@@ -511,7 +543,10 @@ export class Agent {
     } catch {
       throw new SafeError('Không ghi được cache Instagram. Kiểm tra dung lượng và quyền ghi cục bộ.')
     }
-    for (const folder of folders) delete this.listChanges[folder]
+    for (const folder of folders) {
+      delete this.listChanges[folder]
+      delete this.listApplied[folder]
+    }
     this.observed.clear()
     this.stats.clear()
     this.messages.clear()
@@ -559,6 +594,73 @@ export class Agent {
       if (this.dirty.size && !this.paused && !this.busy) this.scheduleRefresh()
     })
   }
+  // A native click changes the contents of the visible target, not its CDP
+  // identity. Follow it and repair only the redundant background target.
+  private repairs = new WeakSet<Page>()
+  private async reconcile(f: InboxFolder, page: Page, state: Visible) {
+    const actual = state.folder
+    if (!actual || actual === f || validateInbox(state, this.account(), actual)) return false
+    const peer = this.pages.get(actual)
+    if (!peer || peer.isClosed() || this.pageIds.get(peer)?.windowId !== this.pageIds.get(page)?.windowId)
+      return false
+    const visible = state.visible && (!this.localBrowser || this.activeSource === f)
+    if (!visible && this.repairs.has(page)) return false
+    if (this.commanding || this.navigation.busy) {
+      this.dirty.add(f)
+      return true
+    }
+    const states = await this.checkDrafts().catch(() => undefined)
+    if (!states || this.closing || this.paused) return false
+    const latest = states.get(f)!
+    const other = states.get(actual)!
+    if (latest.folder !== actual || validateInbox(latest, this.account(), actual) ||
+        latest.visible !== state.visible || validateInbox(other, this.account(), actual)) return false
+    if (visible) {
+      if (other.visible || this.commanding || this.navigation.busy) return false
+      // Avoid committing the previous list while the SPA hydrates a new tab.
+      const settled = await waitForInbox(() => this.read(f), this.account(), actual,
+        async () => { throw new InboxFailure('IG_FOLDER_MISMATCH') }, 1700)
+      if (this.commanding || this.navigation.busy || !settled.visible || settled.draft ||
+          peer.isClosed() || this.pages.get(f) !== page || this.pages.get(actual) !== peer) {
+        this.dirty.add(f)
+        return true
+      }
+      const previous = this.rows.get(f)
+      if (previous?.length && settled.rows.some(row => previous.some(old => !old.cached && old.id === row.id)))
+        throw new InboxFailure('IG_LOADING')
+      this.cancelBatch()
+      this.pages.set(actual, page)
+      this.pages.set(f, peer)
+      this.evidence.set(page, { visible: true, folder: actual, draft: false, verified: true, checkedAt: Date.now() })
+      this.evidence.set(peer, { visible: false, folder: actual, draft: false, verified: false, checkedAt: Date.now() })
+      this.activeSource = actual
+      this.status(f, 'connecting', 'Đang khôi phục thẻ nền.')
+      this.apply(actual, settled)
+      this.dirty.add(f)
+      this.dirty.add(actual)
+      this.repairs.delete(peer)
+      return true
+    }
+    if (latest.visible || latest.thread || this.commanding || this.navigation.busy) return false
+    this.repairs.add(page)
+    await restoreList(page, this.origin, f, actual)
+    if (f === 'requests' || actual === 'requests') {
+      const path = f === 'requests' ? '/direct/requests/' : '/direct/inbox/'
+      await page.waitForURL(this.origin + path, { waitUntil: 'domcontentloaded', timeout: 8000 })
+      this.observedPages.delete(page)
+      await this.observe(page)
+    }
+    const restored = await waitForInbox(() => this.read(f), this.account(), f, async () => {
+      const now = await this.read(f)
+      if (!now.folder || now.draft || now.visible || now.thread || validateInbox(now, this.account(), now.folder))
+        throw new InboxFailure('IG_FOLDER_MISMATCH')
+      if (actual === 'requests') await restoreList(page, this.origin, f, now.folder)
+    })
+    this.apply(f, restored)
+    this.repairs.delete(page)
+    return true
+  }
+
   private async scan() {
     const full = this.dirty.size === folders.length
     for (const f of folders) {
@@ -570,11 +672,18 @@ export class Agent {
         continue
       }
       try {
-        const state = await this.read(f)
+        let state = await this.read(f)
         // A reload can land on another folder. Keep observing its tablist
         // so returning to the right folder recovers without waiting for polling.
         if (this.native ? !this.observedPages.has(page) : this.count % 24 === 0) await this.observe(page)
+        if (this.native && state.visible && (state.loading || !state.recognized) && !state.accountConflict) {
+          // Route, selected tab and rows can settle in different frames.
+          await page.waitForTimeout(180)
+          state = await this.read(f)
+        }
+        if (this.native && await this.reconcile(f, page, state)) continue
         this.apply(f, state)
+        this.repairs.delete(page)
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }
@@ -603,7 +712,10 @@ export class Agent {
     const counts = { loaded: state.rows.length, visible: state.inViewport ?? state.rows.length, observed: keys.size }
     const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
     this.stats.set(f, counts)
-    if (!state.visible || this.activeSource !== f) return changed
+    if (!state.visible || (this.localBrowser && this.activeSource !== f)) return changed
+    this.activeSource = f
+    const folderChanged = this.verifiedFolder !== f
+    this.verifiedFolder = f
     const next = this.actual(state)
     const uncertain = !!state.thread && !next
     if (uncertain && state.thread) {
@@ -619,7 +731,7 @@ export class Agent {
       state.rows.find(r => r.id === state.selectedRow)?.displayName, true) : undefined
     const error = issue ? '[' + issue + '] ' + navigationIssues[issue] : undefined
     if (this.selected === next && this.unverified === uncertain && error === this.verificationError &&
-        (!next || this.confirmed?.thread === state.thread)) return changed
+        (!next || this.confirmed?.thread === state.thread)) return changed || folderChanged
     this.verificationError = error
     this.confirmed = next && state.thread ? { row: next, thread: state.thread } : undefined
     this.selectionVersion++
@@ -661,19 +773,25 @@ export class Agent {
     return new Map(states)
   }
 
-  async focusTab(source: InboxFolder) {
-    const page = this.pages.get(source)
-    ensure(page && !this.busy && !this.paused && !this.closing, 'Chrome chưa sẵn sàng.')
-    this.cancelBatch()
+  async focusTab(source: InboxFolder, intent?: OpenRequest['intent']) {
+    this.acceptIntent(intent)
+    return this.navigation.run(current => this.activateFolder(source, current))
+  }
+
+  private async activateFolder(source: InboxFolder, currentIntent: () => void) {
+    ensure(!this.commanding && !this.paused && !this.closing, 'Chrome chưa sẵn sàng.')
     this.commanding = true
     try {
       await this.pending
+      currentIntent()
+      const page = this.pages.get(source)
+      ensure(page && !page.isClosed(), 'Tab đã đóng. Nhấn Kết nối lại.')
       const states = await this.checkDrafts()
+      currentIntent()
       const before = states.get(source)!
       const issue = validateInbox(before, this.account(), source)
       if (issue === 'IG_FOLDER_MISMATCH' && source !== 'requests' && before.folder !== 'requests') {
-        // Only an explicit CRM folder selection may repair a manually changed
-        // list tab. Recheck drafts and identity immediately before activation.
+        // Explicit recovery also works when the duplicate list is in view.
         const shop = this.account()
         try {
           await waitForInbox(() => this.read(source), shop, source, async () => {
@@ -682,6 +800,7 @@ export class Agent {
               validateInbox(latest, shop, source) === 'IG_FOLDER_MISMATCH', 'Hộp thư đã đổi. Hãy kiểm tra lại.')
             const tab = page.getByRole('tab', { name: labels[source] })
             ensure(await tab.count() === 1, 'Không xác định được thẻ hộp thư.')
+            currentIntent()
             await tab.click({ timeout: 2000 })
           })
         } catch (error) {
@@ -689,34 +808,45 @@ export class Agent {
           throw new SafeError('Không khôi phục được thẻ hộp thư. Kiểm tra Instagram.')
         }
       } else ensure(!issue, 'Kiểm tra thẻ trong Instagram.')
-      await page.bringToFront()
+      currentIntent()
+      ensure(page === this.pages.get(source) && !page.isClosed(), 'Trang Instagram đã thay đổi.')
+      if (!before.visible || this.activeSource !== source) await page.bringToFront()
       const current = await this.read(source)
+      currentIntent()
       ensure(current.visible && !validateInbox(current, this.account(), source), 'Chưa xác minh được thẻ hộp thư.')
       this.activeSource = source
       this.apply(source, current)
-      return { source }
+      return { source, agent: this.snapshot }
     } finally {
       this.commanding = false
+      this.dirty.add(source)
+      this.scheduleRefresh()
     }
   }
 
   private navigation = new LatestNavigation()
   private lastIntent?: OpenRequest['intent']
 
-  async openNative(input: OpenRequest) {
-    this.cancelBatch()
+  private acceptIntent(intent: OpenRequest['intent']) {
     ensure(!this.syncing && !this.starting && !this.paused && !this.closing &&
       (!this.commanding || this.navigation.busy), 'Chrome chưa sẵn sàng.')
+    if (intent) {
+      const previous = this.lastIntent
+      ensure(!previous || previous.client !== intent.client || previous.sequence < intent.sequence,
+        '[IG_SUPERSEDED] Đã chọn hội thoại khác.')
+      this.lastIntent = intent
+    }
+    this.cancelBatch()
+  }
+
+  async openNative(input: OpenRequest) {
     if (input.order) {
-      ensure(!this.busy && this.selected === input.id, 'Cần xác minh lại hội thoại trước khi kiểm tra cọc.')
+      ensure(!this.busy && !this.paused && !this.closing && this.selected === input.id,
+        'Cần xác minh lại hội thoại trước khi kiểm tra cọc.')
+      this.cancelBatch()
       return this.navigate(input, () => {})
     }
-    if (input.intent) {
-      const previous = this.lastIntent
-      ensure(!previous || previous.client !== input.intent.client || previous.sequence < input.intent.sequence,
-        '[IG_SUPERSEDED] Đã chọn hội thoại khác.')
-      this.lastIntent = input.intent
-    }
+    this.acceptIntent(input.intent)
     return this.navigation.run(current => this.navigate(input, current))
   }
 
@@ -728,7 +858,7 @@ export class Agent {
       key: input.key, id: input.id, name: known.displayName, source: input.source,
       action: input.order ? 'deposit' : 'open', order: input.order,
     }
-    const page = this.pages.get(input.source)
+    let page = this.pages.get(input.source)
     const expected = !known.readOnly ? input.id : this.confirmed?.row === input.id ? this.confirmed.thread : undefined
     let last: Visible | undefined
     let result = 'blocked'
@@ -740,7 +870,8 @@ export class Agent {
         await this.pending
         current()
         trace.mark('queue')
-        ensure(page && page === this.pages.get(input.source) && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
+        page = this.pages.get(input.source)
+        ensure(page && !page.isClosed() && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
         const states = await this.checkDrafts()
         trace.mark('drafts')
         let before = states.get(input.source)!

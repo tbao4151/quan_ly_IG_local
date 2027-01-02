@@ -53,6 +53,7 @@ export function ConversationListPanel({
   totalViews,
   selectedId,
   folderTab,
+  requestedFolder,
   priorityFilter,
   searchQuery,
   loading,
@@ -69,6 +70,7 @@ export function ConversationListPanel({
   totalViews: ConversationView[]
   selectedId: string | null
   folderTab: FolderTab
+  requestedFolder?: FolderTab | null
   priorityFilter: keyof typeof PRIORITY_LABELS | null
   searchQuery: string
   loading: boolean
@@ -133,6 +135,7 @@ export function ConversationListPanel({
                 title={stats ? `${tab.title} · Đang thấy ${stats.visible} · Trong DOM ${stats.loaded} · Đã quan sát ${stats.observed} lượt dòng · Danh sách có thể chưa tải hết` : tab.title}
                 data-testid={`folder-tab-${tab.id}`}
                 aria-selected={active}
+                aria-busy={requestedFolder === tab.id}
                 onClick={() => onFolderChange(tab.id)}
                 className={cn(
                   'relative flex h-6.5 items-center justify-center rounded px-1 text-[10.5px] font-medium transition-colors cursor-pointer',

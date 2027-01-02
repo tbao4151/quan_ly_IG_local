@@ -1,4 +1,3 @@
-import { toast } from 'sonner'
 import { getServices } from '@/services/registry'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -38,6 +37,8 @@ export function InboxScreen() {
   const selectedId = useInboxStore((s) => s.selectedConversationId)
   const requested = useInboxStore(s => s.requestedId)
   const navigationError = useInboxStore(s => s.navigationError)
+  const selectFolder = useInboxStore(s => s.selectFolder)
+  const requestedFolder = useInboxStore(s => s.requestedFolder)
   const folderTab = useInboxStore((s) => s.folderTab)
   const priorityFilter = useInboxStore((s) => s.priorityFilter)
   const searchQuery = useInboxStore((s) => s.searchQuery)
@@ -112,7 +113,7 @@ export function InboxScreen() {
   )
 
   const verifiedId = useInboxStore(s => s.verifiedId)
-  const verification = native ? requested ? 'Đang xác minh hội thoại…' : navigationError : null
+  const verification = native ? requestedFolder ? 'Đang xác minh thẻ Instagram…' : requested ? 'Đang xác minh hội thoại…' : navigationError : null
   const orderBindingId = native ? (!verification && selectedId === verifiedId ? verifiedId : null) : selectedId
   const activeView = useMemo(
     () => allViews.find((v) => v.conversation.id === orderBindingId) ?? null,
@@ -155,16 +156,14 @@ export function InboxScreen() {
           totalViews={allViews}
           selectedId={requested ?? selectedId}
           folderTab={folderTab}
+          requestedFolder={requestedFolder}
           priorityFilter={priorityFilter}
           searchQuery={searchQuery}
           loading={loadingConversations}
           error={error}
           now={now}
           onSelect={(id) => void selectConversation(id)}
-          onFolderChange={(tab) => {
-            setFolderTab(tab)
-            if (native && tab !== 'all') void getServices().live?.focusTab(tab).catch(err => toast.error(err.message))
-          }}
+          onFolderChange={tab => native ? void selectFolder(tab) : setFolderTab(tab)}
           onSearchChange={setSearchQuery}
           onResetFilters={() => {
             setFolderTab('all')

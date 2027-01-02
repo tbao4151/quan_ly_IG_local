@@ -22,6 +22,7 @@ interface Orders {
   state: SheetsConnectionState
 }
 interface Inbox {
+  verifiedFolder?: Conversation['folder']
   cache?: Record<Conversation['folder'] | 'total' | 'bytes', number>
   syncedAt?: string
   syncing?: boolean
@@ -260,7 +261,13 @@ export function createLiveServices(): AppServices {
         const agent = await post<Inbox>('/inbox')
         if ((agent.selectionVersion ?? 0) >= (state.agent.selectionVersion ?? 0)) apply({ agent })
       },
-      focusTab: (source) => post('/native/tab', { source }),
+      focusTab: async (source) => {
+        const intent = { client: navigationClient, sequence: ++navigationSequence }
+        const { agent } = await post<{ agent: Inbox }>('/native/tab', { source, intent })
+        if (intent.sequence !== navigationSequence) throw new Error('[IG_SUPERSEDED]')
+        apply({ agent })
+        if (state.agent.verifiedFolder !== source) throw new Error('Thẻ Instagram đã thay đổi. Hãy kiểm tra lại.')
+      },
       openNative: (row, order) => post('/native/open', {
         key: crypto.randomUUID(), id: row.id, source: row.folder, version: row.previewVersion,
         intent: order ? undefined : { client: navigationClient, sequence: ++navigationSequence },

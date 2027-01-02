@@ -2,6 +2,7 @@
 import { hash } from './core'
 import { expect, it, vi } from 'vitest'
 import type { Conversation } from '@/types'
+import { mergedInbox } from './folderSync'
 import { InboxIndex } from './inboxIndex'
 import { Storage } from './storage'
 
@@ -9,6 +10,19 @@ const row: Conversation = {
   id: '111', displayName: '1', folder: 'primary', lastMessageAt: '', lastMessageDirection: 'unknown',
   unread: true, lastMessagePreview: 'private preview', instagramUrl: '',
 }
+
+it('merges reliable timestamps across sources while retaining DOM priority, pins and cache fallback', () => {
+  const items: Conversation[] = [
+    { ...row, id: 'pin', lastMessageAt: '2027-01-02T06:10:00Z' },
+    { ...row, id: 'old', cached: true, lastMessageAt: '2027-01-03T06:00:00Z' },
+    { ...row, id: 'latest', lastMessageAt: '2027-01-02T07:00:00Z' },
+    { ...row, id: 'g', folder: 'general', lastMessageAt: '2027-01-02T06:30:00Z' },
+    { ...row, id: 'r', folder: 'requests', lastMessageAt: '2027-01-02T06:00:00Z' },
+  ]
+  expect(mergedInbox(items).map(c => c.id)).toEqual(['g', 'pin', 'latest', 'r', 'old'])
+  items[3].lastMessageAt = ''
+  expect(mergedInbox(items).map(c => c.id)).toEqual(['pin', 'latest', 'g', 'r', 'old'])
+})
 
 it('keeps offscreen threads, follows edits and moves, isolates shops and drops private previews on restart', () => {
   const store = new Storage(':memory:')
