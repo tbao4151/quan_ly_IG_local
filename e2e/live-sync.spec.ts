@@ -299,7 +299,8 @@ test('rehydrates Requests, survives target loss and reconnects a disposable brow
     expect(agent.snapshot.verifiedFolder).toBe('requests')
     expect(agent.snapshot.cache?.total).toBe(12)
     const session = await local.context.newCDPSession(primary)
-    const crashed = primary.waitForEvent('crash')
+    // The desktop action timeout is too short for a renderer exit on Linux CI.
+    const crashed = primary.waitForEvent('crash', { timeout: 15000 })
     void session.send('Page.crash').catch(() => {})
     await crashed
     await expect.poll(() => agent.statuses[0].errorCode).toBe('IG_TAB_LOST')

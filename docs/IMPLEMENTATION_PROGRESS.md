@@ -164,6 +164,12 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - Trên bản cục bộ sau khi sửa, UI Automation xác nhận Chính, Chung, Chờ khớp Primary, General, Message requests, cả ba chiều ngược và chuỗi năm lần nhanh về Primary. Đối chiếu 9/9 dòng thật Primary, 3/3 nguồn và Sheets. Ảnh ready-* lưu riêng trong diagnostics. Thử mất renderer trên localhost cho thấy reload bị Playwright từ chối. Chỉ thay target danh sách đã crash khi reconnect có đủ điều kiện. E2E live-sync.spec.ts kiểm tra khôi phục Requests, mất context, thay target, khách trùng tên khác nguồn, reconnect không rời thread, phản hồi trễ và lệnh đồng thời.
 - Đã chạy typecheck, lint, 84 Vitest, production build, 11 E2E Chrome (46,4 giây), npm audit 0. Tiếp theo kiểm tra Actions, hoàn tất 3 lượt đo liên tục, nghiệm thu khách đã đọc, OrderInfoPanel, kiểm tra lại native và nạp bản build sạch. Không reset cache thật, không gửi tin, không ghi dữ liệu nghiệp vụ. Xem mã checkpoint bằng git log -1.
 
+### 2027-01-02 · Kiểm tra lại sau khi tiếp tục, phase 3, 6 và 9
+
+- HEAD 9934aa3 sạch, phiên thử cục bộ từ 0dbe046 có sửa đổi đang đo, vẫn kết nối 3/3 và Sheets. Trên hai hội thoại khác nhau ở General đã đọc, tin cuối do shop gửi, UIA chọn từ CRM rồi chọn trực tiếp trên Instagram. Cả hai xác minh được ID thread, đúng tên trên panel, số dòng chưa đọc không đổi. Lần chọn ngược khớp cả tên, mô tả, giờ, còn lại và tình trạng trên Sheets. Ảnh lưu cục bộ.
+- CI 53252709715 hết thời gian chờ sự kiện crash 2,5 giây ở cả hai lần. Tách giới hạn chờ renderer trong e2e/live-sync.spec.ts thành 15 giây, giữ kiểm tra trạng thái mất trang và hồi phục. Trên Windows luồng bốn màn hình từng hết 30 giây giữa bài, tăng riêng thời lượng toàn bài trong e2e/flower-crm.spec.ts. Không nới ngưỡng Live Inbox. Đã chạy lại typecheck, lint, 84 Vitest, build, 11 E2E (46,2 giây), audit 0. Đợi CI theo SHA mới.
+- Đã thu đủ năm lượt trên 300 giây, 30/30 đồng bộ thủ công. Đang kiểm tra các picker, native và chuẩn bị báo cáo cuối. Không thao tác dữ liệu thật ngoài đọc.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

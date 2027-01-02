@@ -33,6 +33,7 @@ test.describe('Flower CRM Desktop Workspace E2E', () => {
     page,
     context,
   }) => {
+    test.setTimeout(60000)
     await context.route('https://script.google.com/**', (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>Mock Apps Script</body></html>' }),
     )
