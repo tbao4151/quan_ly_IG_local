@@ -1,5 +1,34 @@
 # Báo cáo kiểm thử Flower CRM
 
+## Nghiệm thu đồng bộ hai chiều ngày 02/01/2027
+
+Nhận nhánh feature/native-chrome-integration ở 5cbe30d sạch, backend 811ef52 đang chạy trước khi build 5cbe30d, frontend không đổi giữa hai mốc. Cả hai trang đều ở General. Sau khi kiểm tra lệnh và bản nháp, restart đúng run.bat và xác minh đủ ba nguồn. Bản mã cuối 9ea4033 có [Actions thành công](https://github.com/tbao4151/quan_ly_IG_local/actions/runs/53285553131). Bản báo cáo sau đó chỉ cập nhật tài liệu. /snapshot và data-build trên UI production cùng trả về 9ea4033, 33 dòng trong đó 18 dòng trực tiếp, 3/3 nguồn. Một lần đo giá trị JSON cache là 9.634 byte trên file SQLite chính 102.400 byte sau các phép thử.
+
+| Phân loại | Kết quả và bằng chứng |
+|---|---|
+| PASS — Real Instagram | Windows UI Automation kiểm tra cả tab CRM và document Instagram thật trong vùng docked. Chính → Primary, Chung → General, Tin nhắn chờ → Message requests. Đổi trực tiếp từng nguồn, CRM cập nhật. Chuỗi Chính → Chung → Chính → Chờ → Chính trở về Primary. Trước sửa, quét đủ ba nguồn có thể báo nhầm Requests dù Windows hiển thị Primary. |
+| PASS — Real Instagram | Với hai thread đã đọc trên hai trang, đổi trực tiếp sang General. Sau sửa 9ea4033, ba nguồn vẫn kết nối, page 1 hiển thị General và page 2 phục hồi Primary. Chọn Tất cả, đổi ngược sang Primary, CRM vẫn ở Tất cả. Chọn khách Chung từ Tất cả đưa đúng General lên trước, khớp thread, panel và không đổi unread. |
+| PASS — Real Instagram | Trước mỗi lần chọn khách, đối chiếu dòng chưa có cờ unread, preview cuối từ shop, phiên bản, tài khoản và bản nháp. Chọn từ CRM và từ Instagram trên các dòng khác nhau. Xác minh ID thật, dòng chọn, tên trên panel. Trường hợp khớp duy nhất đối chiếu thêm mô tả, giờ nhận, số tiền còn lại và trạng thái. Google Sheets connected, 128 dòng khi đo. Không ghi Sheets. |
+| PASS — Real Instagram | Đối chiếu 9/9 dòng Primary gồm tên, preview, thứ tự, nhãn giờ và trạng thái chưa đọc. Nút đồng bộ báo thành công, bounds không đổi. Đo 30/30 lần POST đọc lại ba nguồn. Bấm Hủy trong modal reset. Không reset cache thật. Xem [độ trễ và CPU](PERFORMANCE_REPORT.md) và [dung lượng](CACHE_MANAGEMENT.md). |
+| PASS — Real Instagram | Cùng Chrome cá nhân PID 15660 qua các lần dừng và khởi động. Profile riêng của Agent giữ đăng nhập. Kiểm tra tham số sandbox và clipping bằng run.bat --check. Popup emoji, sticker và chọn tệp rồi hủy. Note, dropdown, menu, di chuyển, resize, maximize, cửa sổ nhỏ và khôi phục. Có lượt UIA mất foreground, dừng thao tác đó và thử lại sau khi kiểm tra HWND. |
+| PASS — Fixture | E2E localhost có D lên đầu sau mutation trên cả ba nguồn, pin, preview đi, thời gian, unread, bản nháp, đổi thư mục, trùng tên, mở khách khác nguồn, reset lặp, mất nguồn, phản hồi trước reset giao trễ, kết nối lại. Windows gây crash renderer thử và phục hồi target mới. Ubuntu dùng đóng target qua CDP vì Page.crash không phát sự kiện trên runner. Kiểm tra SQLite cô lập có lỗi ghi, khôi phục sau reset và bảo toàn khóa nghiệp vụ. |
+| PASS — Automated | Typecheck, lint, 84 Vitest, build, 11 E2E Chrome trên Windows trong 48,2 giây, npm audit 0. Probe native hồ sơ riêng qua ba cỡ viewport và thao tác bàn phím, selection, scroll, tệp giả. |
+| NOT TESTED | Không có bằng chứng đo từ lúc gửi tin thật đến UI. Requests trống. Không xác nhận toàn bộ lịch sử ngoài DOM. Chưa thử IME tiếng Việt thật, DPI 100/150%, chuyển màn hình, popup Restore sau sự cố trên hồ sơ thật, quay infobar trước docking hoặc kiểm thử Alt+Tab riêng ở lượt cuối. |
+| BLOCKED | Không tự tạo tin đến, gửi tin hoặc tệp, chuyển khách, ghi Sheets, mở hội thoại chưa đọc hay reset dữ liệu thật. Nếu cần nghiệm thu tin đến, nhờ tài khoản thứ hai gửi tin vào từng nguồn cần đo và ghi giờ gửi. |
+
+### Giới hạn xác minh
+
+Có lần chỉ nhận diện 8/9 dòng Primary, Agent trả IG_ROWS_SELECTOR và giữ cache. Sau đó nhận diện đủ 9/9. Không có dữ liệu cấu trúc đủ để kết luận nguyên nhân dòng đó. Đã bổ sung rowIssues đếm loại lỗi. Khi Instagram vẫn để thread cũ mở sau khi đổi thẻ danh sách, dòng tương ứng có thể biến mất. CRM bỏ chọn và tạm ẩn đơn khi thiếu bằng chứng, quay về danh sách chứa khách hoặc chọn lại dòng sẽ xác minh lại. Không đoán khách theo tên. Một số dòng ảo thay ID khi được dựng lại.
+
+### Bằng chứng cục bộ và thay đổi
+
+Ảnh trên máy Windows trong %LOCALAPPDATA%\FlowerCRM\diagnostics. Các ảnh ready-01-primary, ready-02-general, ready-03-requests, ready-04-direct, ready-04-primary, ready-04-requests, ready-04-open-threads, ready-04-all, ready-05-order, ready-06-panel, ready-06-reverse và ready-06-all có đuôi .png. Không chia sẻ hoặc lưu vào Git. Các ảnh thuộc nhiều lượt, trong đó ready-04-open-threads, ready-04-all và ready-06-all thuộc bản 9ea4033.
+
+- Backend sửa server/agent.ts, server/application.ts, server/folderSync.ts, server/inboxConnection.ts và server/instagram.ts.
+- UI và build sửa src/app/workspace.ts, src/features/inbox/ConversationListPanel.tsx, src/features/inbox/InboxScreen.tsx, src/main.tsx, src/services/live.ts, src/stores/inboxStore.ts và vite.config.ts.
+- Kiểm thử sửa server/inboxIndex.test.ts, server/instagram.test.ts, src/services/live.test.ts, e2e/live-sync.spec.ts và e2e/flower-crm.spec.ts.
+- Tài liệu sửa IMPLEMENTATION_PROGRESS, LIVE_INBOX_SYNC, CACHE_MANAGEMENT, PERFORMANCE_REPORT, TEST_REPORT và NATIVE_CHROME_HOTFIX trong docs. Không đổi giao diện bốn màn hình, công thức đối chiếu, Google Sheets, Win32 hoặc cấu hình profile.
+
 ## Live Inbox và cache ngày 02/01/2027
 
 Baseline b7ddc2d. Khi nối lại công việc, ac710eb đã có ba commit triển khai và bốn tệp chưa commit. Đã kiểm tra source, trạng thái runtime, Git history, diff và tài liệu. Không có thay đổi đã stage hoặc stash. Hoàn thiện tại 811ef52. Không thay Native Chrome clipping, profile, xác minh hội thoại, luồng đọc và ghi đơn hoặc giao diện OrderInfoPanel.

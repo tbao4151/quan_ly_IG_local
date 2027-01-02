@@ -1,5 +1,11 @@
 # Kiểm thử hotfix Native Chrome trên Windows
 
+## Kiểm tra lại khi đổi nguồn hai chiều
+
+Giữ nguyên các tệp docking và clipping. Trong cả năm lượt trên 300 giây, 31/31 mẫu mỗi lượt có cùng vùng nội dung 1030 × 907 ở 125%. UI Automation xác nhận đúng thẻ trong document có tọa độ nằm trong vùng hiển thị. Các tài liệu nền có thể có tọa độ âm. Chrome và Playwright có thể báo document.hidden bằng false ở nhiều tab, vì vậy Agent cần theo dõi cả target được kích hoạt.
+
+Đã kiểm tra lại Note, dropdown tình trạng có bốn lựa chọn rồi đóng bằng Escape, menu ngữ cảnh có 12 mục, 40 lần di chuyển và resize, ẩn khi quá nhỏ rồi maximize. Picker emoji và sticker trên Instagram có các điều khiển nằm trong viewport. Hộp thoại chọn tệp thuộc tiến trình con Chrome Agent, đã hủy. Không chọn tệp hay nội dung gửi. Bộ thử scripts/native/probe.mjs chạy trên hồ sơ biệt lập, kiểm tra clipping, text selection, sự kiện copy/paste có ngăn ghi clipboard, scroll, tệp giả, minimize và restore. Chưa kiểm tra bộ gõ IME thật, DPI khác hay đổi màn hình. Trên 9ea4033, minimize CRM ẩn Agent, chạy lại run.bat khôi phục cùng HWND ở trạng thái maximize. Có lần --check báo hai dòng vì một cửa sổ phụ 174 × 32 không có renderer. Cửa sổ Agent chính có viewport 1030 × 907 tại (500,82), trùng khớp vùng clipping (9,178) tính từ (491,−96). Không có số đếm lời gọi Win32 mới và không có video trước docking trong đợt này.
+
 Ngày 02/01/2027, nhánh `feature/native-chrome-integration`, mốc `2fb7ab4`. Checkpoint cục bộ `checkpoint/hotfix-native-2fb7ab4`. Các ảnh riêng ở `%LOCALAPPDATA%\FlowerCRM\diagnostics` trên máy thử. Không đưa ảnh và log gốc lên Git.
 
 ## Nguyên nhân và thay đổi

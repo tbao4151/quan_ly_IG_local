@@ -8,6 +8,10 @@ Dữ liệu lưu tối thiểu gồm tên hiển thị, nguồn, ID số nếu c
 
 Khi khởi động lại, phục hồi dưới dạng chưa xác minh. Dòng ảo không có ID công khai được cấp khóa RAM mới, không được dùng làm chứng cứ mở thread hoặc gán đơn. Ưu tiên mã thread và shop. Hợp nhất theo mã, giữ các dòng cùng tên có ID khác nhau. Tín hiệu ảnh hoặc nội dung có thể giúp loại bản cũ khi dựng lại dòng. Nếu mọi tín hiệu thay đổi ngoài DOM và không biết mã thật, có thể còn bản lưu cũ. Không gộp tùy tiện riêng theo tên. Không dùng thời điểm ghi để xếp thứ tự. Không áp TTL, không xóa theo tuần hay vượt 500 dòng. Ghi đè đúng khóa nếu chữ ký dữ liệu thay đổi.
 
+## Kiểm tra dung lượng ngày 02/01/2027
+
+Đọc schema và đo trực tiếp SQLite ở chế độ chỉ đọc. Con số 6.690 byte của báo cáo trước là độ dài UTF-8 của JSON metadata trong cột v, không bao gồm khóa, header hay chi phí lưu trữ SQLite. Không thể phục dựng chính xác giá trị lịch sử từ bản ghi đã thay đổi. Lúc tiếp nhận đo 6.689 byte, file chính 65.536 byte. Trong lượt đồng bộ 30 lần có 23 dòng, 6.687–6.688 byte. Khi tiếp tục phiên buổi chiều, 33 dòng, 9.694 byte, file chính 90.112 byte, WAL 4.132.392 byte, SHM 32.768 byte. Các file này phục vụ toàn bộ ứng dụng. Không cộng WAL và SHM làm kích thước cache. Mở hộp xác nhận rồi chọn Hủy trên Windows. Toàn bộ phép thử ghi thay thế dùng database riêng của bộ kiểm thử.
+
 ## Thao tác
 
 - Đồng bộ Instagram trong Hộp thư hoặc Đồng bộ lại Instagram trong Cài đặt đọc cả ba DOM đã mở. Thao tác này không quét toàn bộ lịch sử, không chuyển focus sang tab nền và không tải lại Chrome.

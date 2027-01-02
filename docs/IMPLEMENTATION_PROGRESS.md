@@ -181,6 +181,12 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - Đã chỉnh server/agent.ts, server/folderSync.ts, e2e/live-sync.spec.ts và LIVE_INBOX_SYNC. Trước khi đổi thẻ, kiểm tra đúng URL quan sát được, cả ba bản nháp, nội dung đang nhập, tệp đính kèm, menu và thao tác mới. Fixture hai thread trùng tên giữ nguyên cả hai URL, chỉ đổi danh sách. Không cấp quyền hiển thị đơn nếu mất bằng chứng khách.
 - Typecheck, lint, 84 Vitest, build, 11 E2E (48,2 giây), audit 0. Tiếp theo nạp bản sạch, xác minh lại hai thread đã đọc nếu an toàn, hoàn tất tài liệu với kết quả hiệu năng và kiểm tra Actions.
 
+### 2027-01-02 · Nghiệm thu cuối và bàn giao
+
+- Windows đã chạy frontend và backend 9ea4033, [CI mã nguồn thành công](https://github.com/tbao4151/quan_ly_IG_local/actions/runs/53285553131). Đã xác nhận /snapshot và data-build, 3/3 nguồn đúng tài khoản, cùng cửa sổ nhưng ba target khác nhau, Sheets connected, phiên đăng nhập còn nguyên. Đổi trực tiếp khi cả hai thread đang mở vẫn đủ ba nguồn. Chế độ Tất cả không bị thoát. Chọn một khách đã đọc ở General từ Tất cả kích hoạt đúng trang, đúng ID và panel. Ảnh chỉ lưu trong diagnostics cục bộ.
+- Tài liệu thay đổi ở checkpoint này gồm TEST_REPORT, PERFORMANCE_REPORT, CACHE_MANAGEMENT, NATIVE_CHROME_HOTFIX và IMPLEMENTATION_PROGRESS. Đã chạy lại typecheck, lint, 84 Vitest, build, 11 E2E (47,5 giây), audit 0. Xác định SHA tài liệu bằng git log -1. CI theo SHA mới cần kiểm tra sau push. Không merge main.
+- 33 dòng, 18 trực tiếp khi kiểm tra cuối. 30/30 lượt đồng bộ thành công. Đã phân tách số đo DOM đến UI, không có mẫu tin đến thật xác định được và Requests trống. Hiệu năng chưa chứng minh giảm CPU. Xem báo cáo về một lần lỗi nhận diện dòng, giới hạn xác minh khách ngoài danh sách và DPI. Không thay đổi Google Sheets, dữ liệu hội thoại Instagram, hồ sơ, clipping, không reset cache thật. Lần tiếp theo cần đo với tin đến tự nhiên hoặc chủ shop tự gửi từ tài khoản khác, ghi giờ gửi và giữ thread đích chưa mở. Chưa nghiệm thu IME thật, 100/150%, đa màn hình và popup Restore ở hồ sơ thật.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

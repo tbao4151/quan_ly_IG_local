@@ -1,5 +1,42 @@
 # Hiệu năng đo trên Windows
 
+## Đo đồng bộ hai chiều trên Windows ngày 02/01/2027
+
+Cùng máy, shop, hồ sơ, 3 tab, 120 DPI. Warm-up 20 giây rồi lấy 31 mẫu cách khoảng 10 giây. Cả năm lượt đều có 31/31 mẫu foreground thuộc CRM hoặc Agent, vùng nội dung 1030 × 907 ở 31/31 mẫu. Tách riêng dùng cửa sổ Agent gỡ ghép, vẫn chạy Playwright và backend. Không mở thêm phiên Instagram. CPU quy theo một lõi, RAM trung bình working set MiB. Các cặp trong bảng là CPU % / MiB. Cột cuối là thay đổi tổng working set từ mẫu đầu đến cuối. Tổng tính cả utility và crash handler, loại Chrome cá nhân và trình duyệt đo riêng.
+
+| Trạng thái | Giây | Browser | Renderer | GPU | Node | Helper | Tổng | Δ MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5cbe30d ghép | 304,93 | 0,292 / 216,63 | 5,672 / 855,81 | 3,315 / 166,78 | 0,825 / 143,43 | 0,061 / 92,23 | 10,293 / 1569,33 | 29,59 |
+| 5cbe30d tách | 305,14 | 0,292 / 216,01 | 5,238 / 827,58 | 3,692 / 134,18 | 0,681 / 156,5 | Tắt | 9,995 / 1426,10 | -70,14 |
+| Sau sửa, ghép idle | 305,64 | 0,271 / 220 | 7,955 / 941,69 | 4,529 / 170,13 | 0,854 / 146,86 | 0,077 / 92,7 | 13,809 / 1666,09 | 17,68 |
+| Ghép, sync mỗi 10 giây | 305,85 | 0,25 / 194,9 | 6,641 / 815,08 | 4,21 / 117,08 | 1,052 / 144,49 | 0,117 / 78,12 | 12,382 / 1439,24 | -15,88 |
+| Ghép, chạy liên tục | 304,99 | 0,492 / 193,93 | 6,681 / 818,02 | 3,899 / 145,07 | 0,886 / 134,68 | 0,097 / 84,59 | 12,219 / 1466,08 | 94,08 |
+
+Ba lượt cuối chạy liên tiếp trên bản làm việc từ 0dbe046 có sửa nhận diện trang nền và chờ DOM, trước khi bổ sung phục hồi crash trong 9934aa3. 30/30 lượt đồng bộ ba nguồn thành công, trung bình 22,73 ms, nhỏ nhất 19 ms, lớn nhất 48 ms. Có 23 dòng trong index, 6.687–6.688 byte. Bản gốc có 22 dòng. Trong thời gian đo có công việc kiểm thử cục bộ và một trang đo riêng ở các lượt sau. Không thể quy toàn bộ chênh lệch cho thay đổi mã. CPU quan sát cao hơn ở lượt idle sau sửa. Renderer và GPU chiếm phần lớn. GPU tăng 72,8 MiB trong lượt cuối, Node tăng 0,88 MiB. Một lượt tăng không đủ kết luận rò bộ nhớ. Không điều chỉnh polling, heartbeat hoặc clipping.
+
+### Đo riêng frontend
+
+Chrome App Mode dùng chung tiến trình với Chrome cá nhân. Để tránh đọc các tab cá nhân, dùng Chrome headless riêng tải UI production cùng backend, chặn lệnh bố trí /native. Kết quả chỉ là ước lượng riêng. Trong 304,01 giây, renderer của trình duyệt đo dùng 0,678% một lõi, 205,88 MiB, tăng 6,39 MiB. Cả trình duyệt đo dùng 1,197% và 535,88 MiB. Không cộng vào tổng trên.
+
+Trong khoảng 910 giây có 172 phản hồi chứa snapshot Agent, khoảng 1.778.322 byte JSON khi mã hóa lại. Số này gồm đọc theo sự kiện và đồng bộ thủ công. CDP Performance ghi nhận số node ở ba mốc sau warm-up là 645, 644, 661 và JS heap khoảng 6,68 / 7,27 / 7,02 MB. Không có bằng chứng đủ để kết luận về detached nodes, số commit React, số callback thô hoặc tổng lưu lượng CDP. Mã gộp callback đến lần đọc tiếp theo, quét nguồn dirty và kiểm tra đủ nguồn sau 24 nhịp 1 giây khi rảnh. Không dùng số lần nhận snapshot để suy ra số mutation.
+
+### Độ trễ tách theo từng bước
+
+Mẫu buổi chiều trên Instagram thật, backend đang chạy bản thử từ 0dbe046 và UI production 9934aa3 riêng trong Chrome headless. Mốc đầu là thời điểm gộp mutation ở DOM Instagram. Đo đến khi Agent áp dụng danh sách, sau đó đến lúc giải mã phản hồi trên frontend và khung hình đầu tiên đối chiếu được đủ các dòng trong CRM. Tất cả tính bằng ms. Hai dòng Primary lấy trong lúc đổi thẻ, một mẫu General có thay đổi khóa dòng khi người thử đổi danh sách. Không dùng các mẫu này để suy ra tốc độ mạng hay thời gian nhận tin.
+
+| Nguồn | DOM đến Agent | Agent đến frontend | Frontend đến UI | Tổng |
+|---|---:|---:|---:|---:|
+| Primary hiển thị | 56 | 7 | 19 | 82 |
+| Primary hiển thị | 37 | 22 | 16 | 75 |
+| General hiển thị | 88 | 5 | 17 | 110 |
+| General hiển thị | 96 | 7 | 16 | 119 |
+| General hiển thị | 84 | 5 | 16 | 105 |
+| General khi đổi thẻ | 208 | 5 | 18 | 231 |
+| General nền | 111 | 6 | 15 | 132 |
+| Requests | Trống | Chưa đo | Chưa đo | Chưa đo |
+
+Bộ đo đầu tiên bị trùng tên biến khi ghi thời gian, đã sửa và đo lại riêng trong 280 giây. Không mẫu nào chứng minh tin mới thật làm thay đổi preview và unread ở đầu danh sách. Lượt Playwright localhost riêng ghi nhận D lên đầu trong 99 / 100 / 97 ms ở Primary / General / Requests. Để đo từ người gửi, cần tài khoản thứ hai gửi một tin thử tới từng nguồn có hội thoại phù hợp và ghi lại giờ gửi, tránh mở hội thoại đó khi quan sát.
+
 ## Live Inbox ngày 02/01/2027
 
 ### Độ trễ
