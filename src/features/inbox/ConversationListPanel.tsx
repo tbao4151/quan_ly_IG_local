@@ -1,5 +1,5 @@
 import { useAgentStore } from '@/stores/agentStore'
-import { MessageSquare, Search, Timer, X } from 'lucide-react'
+import { MessageSquare, RefreshCw, Search, Timer, X } from 'lucide-react'
 import type { BusinessGroup, FolderTab } from '@/types'
 import {
   FOLDER_SHORT_LABELS,
@@ -23,6 +23,28 @@ const GROUP_TONE: Record<BusinessGroup, 'emerald' | 'sky' | 'violet'> = {
   ordered: 'emerald',
   new: 'sky',
   aftercare: 'violet',
+}
+
+function InstagramSync() {
+  const sources = useAgentStore(s => s.sources)
+  const sync = useAgentStore(s => s.syncInbox)
+  const busy = useAgentStore(s => s.requesting || s.syncing)
+  const last = useAgentStore(s => s.syncedAt)
+  const offline = Object.values(sources).filter(s => s.status !== 'connected')
+  return (
+    <div className="space-y-1">
+      <Button variant="outline" size="sm" className="w-full" data-testid="sync-inbox"
+        disabled={busy} onMouseDown={e => e.preventDefault()} onClick={() => void sync()}>
+        <RefreshCw className={cn('size-3.5', busy && 'animate-spin')} />
+        {busy ? 'Đang đồng bộ…' : 'Đồng bộ Instagram'}
+      </Button>
+      <p role="status" className="text-center text-[11px] text-slate-500 dark:text-slate-400">
+        {3 - offline.length}/3 nguồn · {offline.length
+          ? 'Lỗi ' + offline.map(s => FOLDER_SHORT_LABELS[s.source]).join(', ')
+          : last ? 'Đã đồng bộ ' + new Date(last).toLocaleTimeString('vi-VN') : 'Đang kiểm tra'}
+      </p>
+    </div>
+  )
 }
 
 export function ConversationListPanel({
@@ -58,6 +80,7 @@ export function ConversationListPanel({
   onResetFilters: () => void
   onRetry: () => void
 }) {
+  const native = useAgentStore(s => s.native)
   const counts = useAgentStore(s => s.counts)
   const requestsUnread = totalViews.filter(
     (v) => v.conversation.folder === 'requests' && v.conversation.unread,
@@ -71,6 +94,7 @@ export function ConversationListPanel({
       className="flex h-full shrink-0 flex-col overflow-hidden bg-white dark:bg-slate-900"
     >
       <div className="shrink-0 space-y-2 border-b border-slate-200 p-2.5 dark:border-slate-800">
+        {native && <InstagramSync />}
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
           <Input

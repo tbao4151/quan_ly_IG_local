@@ -129,6 +129,10 @@ Mốc sạch b7ddc2d. Khi tiếp quản cả ba tab IG_TAB_LOST, kết nối l�
 
 Lượt kiểm tra Windows phase 1 đạt typecheck, lint, 78 Vitest, build, 10 E2E (33,7 giây) và npm audit 0.
 
+### Live Inbox 2 — Đồng bộ thủ công
+
+Commit 661dad3 đã qua GitHub Actions. Nút Đồng bộ Instagram đọc ba trang qua /inbox/sync, đợi lần quét đang chạy và khóa tác vụ trùng ở cả hai phía. Không reload, focusTab, gọi Sheets hoặc click dòng. Lưu giờ đồng bộ đủ ba nguồn và trạng thái lỗi. E2E giữ hội thoại, focus DOM và bản nháp sau khi sync. Typecheck, lint, 78 Vitest, build, 10 E2E (29,1 giây), audit 0. Trước nâng cấp lưu trữ, SQLite thật chỉ có một giá trị threads:* là mảng trống 2 byte, các nút ảo không sống qua restart.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

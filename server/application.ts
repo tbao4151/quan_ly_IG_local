@@ -78,6 +78,7 @@ export function application(options: {
   if (agent.native) route('/native/tab', z.strictObject({ source: folder }), ({ source }) => agent.focusTab(source))
   if (agent.native) route('/native/open', openSchema, input => agent.openNative(input))
   route('/snapshot', empty, snapshot)
+  if (agent.native) route('/inbox/sync', empty, () => agent.syncInbox())
   route('/inbox', empty, () => agent.snapshot)
   route('/orders', empty, () => sheets.snapshot)
   route('/sync', empty, async () => {

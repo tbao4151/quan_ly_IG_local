@@ -1,3 +1,5 @@
+import { toast } from 'sonner'
+import { FOLDER_SHORT_LABELS } from '@/domain/classification'
 import { create } from 'zustand'
 import type { AgentSourceState, InboxFolder } from '@/types'
 import { getServices } from '@/services/registry'
@@ -26,6 +28,10 @@ const DEFAULT_SOURCES: Record<InboxFolder, AgentSourceState> = {
 
 export interface AgentState {
   native: boolean
+  syncedAt?: string
+  syncing?: boolean
+  requesting: boolean
+  syncInbox: () => Promise<void>
   counts?: import('@/services/live').Snapshot['agent']['counts']
   sources: Record<InboxFolder, AgentSourceState>
   loading: boolean
@@ -38,6 +44,22 @@ export interface AgentState {
 
 export const useAgentStore = create<AgentState>((set, get) => ({
   native: false,
+  requesting: false,
+  syncInbox: async () => {
+    const live = getServices().live
+    if (!live || get().requesting || get().syncing) return
+    set({ requesting: true })
+    try {
+      const result = await live.syncInbox()
+      const failed = result.statuses.filter(s => s.status !== 'connected')
+      if (failed.length) toast.error('Chưa đồng bộ được ' + failed.map(s => FOLDER_SHORT_LABELS[s.source]).join(', ') + '. Xem trạng thái trong Cài đặt.')
+      else toast.success('Đã đồng bộ Instagram từ 3 nguồn đang tải.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Không đồng bộ được Instagram.')
+    } finally {
+      set({ requesting: false })
+    }
+  },
   sources: { ...DEFAULT_SOURCES },
   loading: false,
   reconnecting: { primary: false, general: false, requests: false },

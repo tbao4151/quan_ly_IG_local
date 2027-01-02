@@ -88,6 +88,8 @@ export class Agent {
   private revision = 0
   get snapshot() {
     return {
+      syncedAt: this.syncedAt,
+      syncing: this.syncing,
       epoch: this.epoch,
       revision: ++this.revision,
       native: this.native,
@@ -104,7 +106,7 @@ export class Agent {
     }
   }
   get busy() {
-    return this.commanding || this.starting || this.navigation.busy
+    return this.syncing || this.commanding || this.starting || this.navigation.busy
   }
   private status(source: InboxFolder, status: AgentSourceState['status'], message: string, errorCode?: InboxError) {
     const old = this.states.get(source)
@@ -459,6 +461,29 @@ export class Agent {
       if (!this.busy && !this.paused && !this.closing && this.dirty.size) this.refresh()
     }, delay)
   }
+  private syncedAt?: string
+  private syncing = false
+
+  async syncInbox() {
+    ensure(this.native && !this.closing && !this.busy, 'Đang xử lý hộp thư. Hãy đợi thao tác hiện tại kết thúc.')
+    ensure(!this.paused && this.context, 'Cần kết nối lại Instagram trước khi đồng bộ.')
+    this.syncing = true
+    this.publish('browser.status.changed')
+    const previous = this.pending
+    this.pending = (async () => {
+      await previous
+      if (this.closing || this.paused) return
+      this.dirty = new Set(folders)
+      await this.scan()
+    })().finally(() => {
+      this.syncing = false
+      this.publish('browser.status.changed')
+      if (this.dirty.size) this.scheduleRefresh()
+    })
+    await this.pending
+    return this.snapshot
+  }
+
   private scanning = false
   private refresh() {
     if (this.scanning) return
@@ -469,12 +494,12 @@ export class Agent {
     })
   }
   private async scan() {
+    const full = this.dirty.size === folders.length
     for (const f of folders) {
       if (this.paused || this.closing) return
       if (!this.dirty.delete(f)) continue
       const page = this.pages.get(f)
-      if (!page || page.isClosed()) continue
-      if (!page.url().startsWith(this.origin + '/')) {
+      if (!page || page.isClosed() || !page.url().startsWith(this.origin + '/')) {
         this.fail(f, 'IG_TAB_LOST')
         continue
       }
@@ -484,6 +509,10 @@ export class Agent {
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }
+    }
+    if (full && this.statuses.every(s => s.status === 'connected')) {
+      this.syncedAt = iso()
+      if (!this.syncing) this.publish('browser.status.changed')
     }
   }
   private recheck?: { thread: string; until: number }
@@ -586,7 +615,7 @@ export class Agent {
 
   async openNative(input: OpenRequest) {
     this.cancelBatch()
-    ensure(!this.starting && !this.paused && !this.closing &&
+    ensure(!this.syncing && !this.starting && !this.paused && !this.closing &&
       (!this.commanding || this.navigation.busy), 'Chrome chưa sẵn sàng.')
     if (input.order) {
       ensure(!this.busy && this.selected === input.id, 'Cần xác minh lại hội thoại trước khi kiểm tra cọc.')

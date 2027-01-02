@@ -61,7 +61,7 @@ export function connectWorkspace(live: Live) {
       const { settings, links, agent, sheets, items } = patch
       if (settings && links) useSettingsStore.setState({ settings, manualLinks: links })
       if (agent) {
-        useAgentStore.setState({ native: !!agent.native, counts: agent.counts })
+        useAgentStore.setState({ native: !!agent.native, counts: agent.counts, syncedAt: agent.syncedAt, syncing: agent.syncing })
         const old = useInboxStore.getState()
         const previous = new Map(old.conversations.map((c) => [c.id, c]))
         const conversations = agent.conversations.map((c) => {

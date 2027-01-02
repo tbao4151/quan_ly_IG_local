@@ -22,6 +22,8 @@ interface Orders {
   state: SheetsConnectionState
 }
 interface Inbox {
+  syncedAt?: string
+  syncing?: boolean
   revision?: number
   epoch?: string
   native?: boolean
@@ -49,6 +51,7 @@ export interface Update {
 }
 export interface Live {
   openNative: (row: Conversation, order?: Order) => Promise<{ id: string; selectionVersion: number }>
+  syncInbox: () => Promise<Inbox>
   refreshSelection: () => Promise<void>
   focusTab: (source: Conversation['folder']) => Promise<unknown>
   place: (placement: Placement) => Promise<{ state: DockState }>
@@ -247,6 +250,11 @@ export function createLiveServices(): AppServices {
     isMock: false,
     live: {
       place: (input) => post('/native', input),
+      syncInbox: async () => {
+        const agent = await post<Inbox>('/inbox/sync')
+        apply({ agent })
+        return agent
+      },
       refreshSelection: async () => {
         const agent = await post<Inbox>('/inbox')
         if ((agent.selectionVersion ?? 0) >= (state.agent.selectionVersion ?? 0)) apply({ agent })

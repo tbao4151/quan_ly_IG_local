@@ -114,6 +114,13 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await expect(page.getByTestId('conv-item-209')).toContainText('Added')
     await general.locator('a[href="/direct/t/209/"]').evaluate(a => { a.firstChild!.textContent = 'Renamed' })
     await expect(page.getByTestId('conv-item-209')).toContainText('Renamed')
+    // Neither a background scan nor a manual refresh should navigate or discard a draft.
+    const sync = page.getByTestId('sync-inbox')
+    const read = page.waitForResponse(r => r.url().endsWith('/inbox/sync'))
+    await sync.click()
+    expect((await read).status()).toBe(200)
+    await expect(sync).toBeEnabled()
+    await expect(page.getByText('Đã đồng bộ Instagram từ 3 nguồn đang tải.')).toBeVisible()
     await expect(primary.locator('textarea')).toHaveValue('bản nháp')
     await expect(primary.locator('textarea')).toBeFocused()
     expect(primary.url()).toMatch(/\/t\/101\/$/)
