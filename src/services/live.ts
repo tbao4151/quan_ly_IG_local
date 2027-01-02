@@ -25,6 +25,7 @@ interface Inbox {
   native?: boolean
   selected?: string | null
   unverified?: boolean
+  verificationError?: string
   selectionVersion?: number
   counts?: Partial<Record<Conversation['folder'], { visible: number; loaded: number; observed: number }>>
   statuses: AgentSourceState[]
@@ -46,6 +47,7 @@ export interface Update {
 }
 export interface Live {
   openNative: (row: Conversation, order?: Order) => Promise<{ id: string; selectionVersion: number }>
+  refreshSelection: () => Promise<void>
   focusTab: (source: Conversation['folder']) => Promise<unknown>
   place: (placement: Placement) => Promise<{ state: DockState }>
   subscribe: (change: (patch: Partial<Snapshot>, event: Update) => void, lost: () => void) => () => void
@@ -238,6 +240,10 @@ export function createLiveServices(): AppServices {
     isMock: false,
     live: {
       place: (input) => post('/native', input),
+      refreshSelection: async () => {
+        const agent = await post<Inbox>('/inbox')
+        if ((agent.selectionVersion ?? 0) >= (state.agent.selectionVersion ?? 0)) apply({ agent })
+      },
       focusTab: (source) => post('/native/tab', { source }),
       openNative: (row, order) => post('/native/open', {
         key: crypto.randomUUID(), id: row.id, source: row.folder, version: row.previewVersion,

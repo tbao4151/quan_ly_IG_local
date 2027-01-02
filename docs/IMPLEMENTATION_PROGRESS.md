@@ -119,6 +119,10 @@ Sau da301dc. Với một hội thoại đã đọc trên Instagram thật, kho�
 
 Lượt sau sửa chọn dòng đã đọc từ UI production Chrome headless nối Agent thật và Sheets thật. Từ sự kiện click đến highlight 9 ms, từ backend nhận đến click DOM 51 ms, URL đúng 70 ms, tiêu đề và xác minh 297 ms. Từ click UI đến panel đúng khách 323 ms, HTTP 200. Chọn trực tiếp dòng khác qua Windows UI Automation trên Instagram, backend xác nhận trong tối đa 338 ms gồm cả thời gian đo. Không mở dòng chưa đọc. Kiểm thử typecheck, lint, 77 Vitest, build, 9 E2E (31 giây) và audit 0.
 
+### Hotfix liên kết đơn sau e89323b
+
+InboxScreen chỉ cấp đơn cho hội thoại đã xác minh khớp ID, giữ highlight ngay khi chọn. Sau lỗi mở đọc lại /inbox một lần, bỏ qua ý định cũ. Giữ nguyên Orders Store, OrderInfoPanel, cột H, đối chiếu thủ công và tích hợp Google Sheets. Lượt A → B → C trên dữ liệu thật hiện đúng đơn C sau 373 ms và không có toast lỗi. Đồng bộ Sheets chỉ đọc trả 128 đơn, hiển thị 2/2 đơn hôm nay. Alt+Tab, minimize, maximize, di chuyển và chuyển bốn màn hình đạt. Typecheck, lint, 77 Vitest, build, 9 E2E (31,1 giây), npm audit 0. CI của e89323b thành công. Xem [báo cáo Windows](NATIVE_CHROME_HOTFIX.md) về cách đo, log đã ẩn dữ liệu, giới hạn và lần phục hồi sau popup Restore. Còn kiểm tra nhấp nháy trước ghép, modal/dropdown khi có trường hợp thực tế phù hợp và DPI khác. Không ghi dữ liệu thật.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

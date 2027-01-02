@@ -109,8 +109,17 @@ export const useInboxStore = create<InboxState>((set, get) => ({
       } catch (error) {
         if (ticket !== navigationTicket) return
         const message = error instanceof Error ? error.message : 'Kiểm tra hội thoại trực tiếp trong Chrome.'
-        set({ navigationError: message })
-        toast.error(message)
+        if (message.startsWith('[IG_SUPERSEDED]')) return
+        // Reconcile once without another click. A draft may have kept the old
+        // verified thread open, or the new header may have finished loading.
+        try {
+          await live.refreshSelection()
+        } catch {
+          if (ticket === navigationTicket) set({ verifiedId: null, navigationError: message })
+        }
+        if (ticket !== navigationTicket || get().verifiedId === current.id) return
+        if (get().navigationError || !get().verifiedId) set({ navigationError: message })
+        if (!get().navigationError) toast.error(message)
       } finally {
         if (ticket === navigationTicket)
           set({ requestedId: null, loadingMessagesId: null, selectedConversationId: get().verifiedId })

@@ -115,9 +115,12 @@ export function InboxScreen() {
     [allViews, folderTab, priorityFilter, searchQuery],
   )
 
+  const verifiedId = useInboxStore(s => s.verifiedId)
+  const verification = native ? requested ? 'Đang xác minh hội thoại…' : navigationError : null
+  const orderBindingId = native ? (!verification && selectedId === verifiedId ? verifiedId : null) : selectedId
   const activeView = useMemo(
-    () => allViews.find((v) => v.conversation.id === selectedId) ?? null,
-    [allViews, selectedId],
+    () => allViews.find((v) => v.conversation.id === orderBindingId) ?? null,
+    [allViews, orderBindingId],
   )
 
   // Keep left + right panels clamped to container width so middle chat panel never gets squeezed
@@ -229,7 +232,7 @@ export function InboxScreen() {
             />
             <OrderInfoPanel
               key={JSON.stringify([selectedId,requested,activeView?.match.order?.version,orderError])}
-              verification={native ? requested ? 'Đang xác minh hội thoại…' : navigationError : null}
+              verification={verification}
               width={effectiveRightWidth}
               view={orderError && activeView ? {...activeView,canConfirmDeposit:false} : activeView}
               syncing={syncingOrders}
@@ -237,8 +240,8 @@ export function InboxScreen() {
               onCollapse={toggleInboxRightPanel}
               onSyncSheets={syncOrders}
               onSelectManualOrder={(orderId) => {
-                if (!selectedId) return
-                linkConversationOrder(activeView?.conversation.nativeThreadId ?? selectedId, orderId)
+                if (!orderBindingId || !activeView) return
+                linkConversationOrder(activeView.conversation.nativeThreadId ?? orderBindingId, orderId)
               }}
               onOpenOrderInTable={handleOpenOrderInTable}
               onConfirmDepositMoveGeneral={async () => {

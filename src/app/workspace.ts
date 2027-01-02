@@ -69,7 +69,7 @@ export function connectWorkspace(live: Live) {
           return existing && JSON.stringify(existing) === JSON.stringify(c) ? existing : c
         })
         const late = event.type !== 'snapshot' && (agent.selectionVersion ?? 0) < old.selectionVersion
-        const selected = agent.native ? (late ? old.verifiedId : agent.selected) : old.selectedConversationId
+        const selected = agent.native ? (late ? old.verifiedId : agent.unverified ? null : agent.selected) : old.selectedConversationId
         const id = conversations.find(c => c.id === selected)?.id ?? null
         const warning = agent.statuses.find(
           (s) => s.status === 'login_required' || s.status === 'lost' || s.status === 'error',
@@ -82,7 +82,8 @@ export function connectWorkspace(live: Live) {
           selectedConversationId: agent.native && old.requestedId ? old.selectedConversationId : id,
           verifiedId: id,
           selectionVersion: late ? old.selectionVersion : agent.selectionVersion ?? 0,
-          navigationError: agent.unverified ? 'Chưa xác minh được hội thoại đang mở trong Instagram.' : null,
+          navigationError: late ? old.navigationError : agent.unverified
+            ? agent.verificationError ?? 'Đang xác minh hội thoại trên Instagram…' : null,
           messagesByConversation: id ? { [id]: agent.messages.filter((m) => m.conversationId === id) } : {},
           loadingConversations: false,
           error: !conversations.length && warning ? (warning.message ?? null) : null,
