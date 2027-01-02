@@ -1,0 +1,124 @@
+import { test, expect } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { mkdtempSync, mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Storage } from '../server/storage'
+import { application } from '../server/application'
+import { createDefaultSettings } from '../src/domain/settingsRules'
+
+const html = `<!doctype html><meta charset="utf-8"><a href="/shop/" aria-label="Profile">Shop</a>
+<main><div role="navigation"><div role="tablist"><button role="tab" aria-selected="true">Primary</button>
+<button role="tab">General</button></div><div id="rows" style="display:flex;flex-direction:column"></div></div>
+<header hidden><h2>B</h2></header><textarea></textarea></main>
+<script>
+const rows = document.querySelector('#rows')
+function populate(base) {
+  rows.replaceChildren()
+  for (const [index, name] of ['A','B','C','D'].entries()) {
+    const link = document.createElement('a')
+    link.href = '/direct/t/' + (base + index) + '/'
+    link.innerHTML = name + '<br><span>old</span><time datetime="2027-01-01T10:00:00Z"></time>'
+    link.onclick = e => {
+      e.preventDefault()
+      link.setAttribute('aria-current', 'page')
+      document.querySelector('header').hidden = false
+      history.pushState({}, '', link.href)
+    }
+    rows.append(link)
+  }
+}
+populate(100)
+const tabs = document.querySelectorAll('[role=tab]')
+tabs[1].onclick = () => {
+  tabs[0].setAttribute('aria-selected','false')
+  tabs[1].setAttribute('aria-selected','true')
+  populate(200)
+}
+if (location.pathname.includes('requests')) {
+  document.querySelector('[role=tablist]').outerHTML='<h2>Message requests</h2>'
+  populate(300)
+}
+</script>`
+
+test('Direct pushes D ahead of A B C on all sources and keeps the active draft and pinned order', async ({ browser, page }) => {
+  test.setTimeout(45000)
+  const context = await browser.newContext()
+  const origin = 'http://127.0.0.1:5295'
+  await context.route('**/*', route => route.request().url().startsWith(origin + '/direct/')
+    ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort())
+  const directory = mkdtempSync(join(tmpdir(), 'direct-live-'))
+  mkdirSync(join(directory, 'data'))
+  const settings = createDefaultSettings()
+  settings.instagramAccount = 'shop'
+  settings.sheets = { sheetUrl: '', appsScriptUrl: '', tabName: '' }
+  const seed = new Storage(join(directory, 'data', 'local.sqlite'))
+  seed.write('settings', settings)
+  seed.close()
+  const service = application({ directory, port: 5296, root: 'dist', control: randomUUID(),
+    localBrowser: { context, origin, native: true }, log: () => {} })
+  await service.app.listen({ port: 5296, host: '127.0.0.1' })
+  try {
+    await service.agent.connect()
+    await service.agent.focusTab('primary')
+    await page.goto('http://127.0.0.1:5296')
+    const [primary, general, requests] = context.pages()
+    const items = page.locator('[data-testid^="conv-item-"]')
+    await expect(items).toHaveCount(12)
+    await primary.locator('#rows a').nth(1).click()
+    await expect(page.getByTestId('conv-item-101')).toHaveAttribute('aria-current','true')
+    await primary.locator('textarea').fill('bản nháp')
+    const scroll = page.getByTestId('inbox-scroll')
+    await scroll.evaluate(el => { el.scrollTop = 150 })
+    expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    for (const [i, source] of [primary, general, requests].entries()) {
+      const base = (i + 1) * 100
+      const ids = () => items.evaluateAll((nodes, prefix) => nodes.map(n => Number(n.getAttribute('data-testid')!.slice(10)))
+        .filter(id => id >= prefix && id < prefix + 100), base)
+      expect(await ids()).toEqual([base, base + 1, base + 2, base + 3])
+      const start = await source.evaluate(() => {
+        const d = document.querySelector<HTMLElement>('#rows a:last-child')!
+        d.querySelector('span')!.textContent = 'new arrival'
+        d.querySelector('time')!.dateTime = '2027-01-02T07:30:00Z'
+        d.setAttribute('aria-label','3 unread messages')
+        d.parentElement!.prepend(d)
+        return Date.now()
+      })
+      const updated = await page.waitForFunction(id => {
+        const item = document.querySelector('[data-testid="conv-item-' + id + '"]')
+        return item?.textContent?.includes('new arrival') && item.getAttribute('data-unread') === 'true' && Date.now()
+      }, base + 3, { timeout: 2000 })
+      test.info().annotations.push({ type: 'live-' + ['primary','general','requests'][i],
+        description: String(Number(await updated.jsonValue()) - start) })
+      expect(await ids()).toEqual([base + 3, base, base + 1, base + 2])
+      expect(service.agent.conversations.find(c => c.id === String(base + 3))).toMatchObject({
+        unreadCount: 3, lastMessageAt: '2027-01-02T07:30:00.000Z',
+      })
+    }
+    expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    await primary.evaluate(() => {
+      const links = document.querySelectorAll<HTMLAnchorElement>('#rows a')
+      links[1].style.order = '-2'
+      links[1].setAttribute('aria-label','Pinned')
+      links[3].style.order = '-1'
+      links[3].querySelector('span')!.textContent = 'You: answer'
+    })
+    await expect(items.first()).toHaveAttribute('data-testid','conv-item-100')
+    await expect(items.nth(1)).toContainText('You: answer')
+    await general.evaluate(() => {
+      const nav = document.querySelector('[role=navigation]')!
+      const next = nav.cloneNode(true) as HTMLElement
+      next.querySelector('#rows')!.insertAdjacentHTML('afterbegin','<a href="/direct/t/209/">A<br>Added</a>')
+      nav.replaceWith(next)
+    })
+    await expect(page.getByTestId('conv-item-209')).toContainText('Added')
+    await general.locator('a[href="/direct/t/209/"]').evaluate(a => { a.firstChild!.textContent = 'Renamed' })
+    await expect(page.getByTestId('conv-item-209')).toContainText('Renamed')
+    await expect(primary.locator('textarea')).toHaveValue('bản nháp')
+    await expect(primary.locator('textarea')).toBeFocused()
+    expect(primary.url()).toMatch(/\/t\/101\/$/)
+    await expect(page.getByTestId('conv-item-101')).toHaveAttribute('aria-current','true')
+  } finally {
+    await service.stop()
+  }
+})

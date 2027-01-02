@@ -64,6 +64,7 @@ export class InboxIndex {
   offset(id: string) { return this.entries.get(id)?.offset }
 
   rows(folder: InboxFolder) {
-    return Array.from(this.entries.values()).filter(e => e.row.folder === folder).map(e => e.row)
+    const rows = Array.from(this.entries.values()).filter(e => e.row.folder === folder).map(e => e.row)
+    return [...rows.filter(r => !r.cached), ...rows.filter(r => r.cached)]
   }
 }

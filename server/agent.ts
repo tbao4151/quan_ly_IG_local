@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { BrowserContext, Page } from 'playwright'
 import { InboxIndex } from './inboxIndex'
 import { scrollList } from './scrollList'
@@ -70,7 +71,8 @@ export class Agent {
       if (ids.has(c.id)) duplicates.add(c.id)
       ids.add(c.id)
     }
-    return all.filter((c) => !duplicates.has(c.id))
+    const unique = all.filter((c) => !duplicates.has(c.id))
+    return this.native ? [...unique.filter(c => !c.cached), ...unique.filter(c => c.cached)] : unique
   }
   get browserReady() {
     return !!this.context && !this.closing && !this.starting
@@ -82,8 +84,12 @@ export class Agent {
   get native() {
     return this.localBrowser ? !!this.localBrowser.native : process.platform === 'win32' && !!process.env.FLOWER_NATIVE
   }
+  private readonly epoch = randomUUID()
+  private revision = 0
   get snapshot() {
     return {
+      epoch: this.epoch,
+      revision: ++this.revision,
       native: this.native,
       selectionVersion: this.selectionVersion,
       selected: this.selected,
@@ -112,7 +118,7 @@ export class Agent {
         this.confirmed = undefined
       }
       this.stats.delete(source)
-      if (this.native && (errorCode === 'IG_LOADING' || errorCode === 'IG_ROWS_SELECTOR'))
+      if (this.native)
         this.rows.set(source, (this.rows.get(source) ?? []).map(row => ({ ...row, cached: true })))
       else this.rows.delete(source)
       this.messages.delete(source)
@@ -367,30 +373,38 @@ export class Agent {
       const root = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ?? document
         .querySelector('a[href*="/direct/t/"]')
         ?.closest('[role=list],nav,aside,[role=navigation]')
-      if (!root) return
-      w.flowerObserver?.disconnect()
-      let timer: number | undefined
-      const notify = () => {
-        if (timer) return
-        timer = window.setTimeout(() => { timer = undefined; w.flowerChanged() }, 180)
-      }
+      if (w.flowerObserver) return
+      // The navigation root itself can be replaced by the SPA. Watch its
+      // attachment separately and avoid scanning on composer mutations.
+      let current = root
+      const notify = () => w.flowerChanged()
       const observer = new MutationObserver(notify)
-      observer.observe(root, {
-        subtree: true,
-        childList: true,
-        characterData: true,
-        attributes: true,
-        attributeFilter: ['aria-label', 'aria-selected'],
-      })
-      if (!w.flowerObserver) {
-        if (w.flowerActivated) {
-          const activate = (event: Event) => { if (event.isTrusted) w.flowerActivated?.() }
-          window.addEventListener('focus', activate)
-          document.addEventListener('pointerdown', activate, { capture: true, passive: true })
-        }
-        document.addEventListener('visibilitychange', notify)
-        root.addEventListener('scroll', notify, { capture: true, passive: true })
+      const listen = () => {
+        observer.disconnect()
+        if (!current) return
+        observer.observe(current, {
+          subtree: true, childList: true, characterData: true, attributes: true,
+          attributeFilter: ['aria-label', 'aria-selected', 'aria-current', 'aria-pressed', 'aria-busy',
+            'title', 'datetime', 'href', 'src', 'style', 'class', 'hidden'],
+        })
       }
+      listen()
+      const roots = new MutationObserver(() => {
+        if (current?.isConnected) return
+        current = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ??
+          document.querySelector('a[href*="/direct/t/"]')?.closest('[role=list],nav,aside,[role=navigation]')
+        if (current) { listen(); notify() }
+      })
+      roots.observe(document, { subtree: true, childList: true })
+      if (w.flowerActivated) {
+        const activate = (event: Event) => { if (event.isTrusted) w.flowerActivated?.() }
+        window.addEventListener('focus', activate)
+        document.addEventListener('pointerdown', activate, { capture: true, passive: true })
+      }
+      document.addEventListener('visibilitychange', notify)
+      document.addEventListener('scroll', e => {
+        if (e.target instanceof Element && current?.contains(e.target)) notify()
+      }, { capture: true, passive: true })
       w.flowerObserver = observer
     })
   }
@@ -451,6 +465,7 @@ export class Agent {
     this.scanning = true
     this.pending = this.scan().finally(() => {
       this.scanning = false
+      if (this.dirty.size && !this.paused && !this.busy) this.scheduleRefresh()
     })
   }
   private async scan() {
@@ -465,7 +480,7 @@ export class Agent {
       }
       try {
         this.apply(f, await this.read(f))
-        if (this.count % 24 === 0 || (this.native && !this.observedPages.has(page))) await this.observe(page)
+        if (this.native ? !this.observedPages.has(page) : this.count % 24 === 0) await this.observe(page)
       } catch (e) {
         if (!this.paused) this.fail(f, inboxError(e))
       }

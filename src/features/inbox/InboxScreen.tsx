@@ -92,15 +92,11 @@ export function InboxScreen() {
     return () => observer.disconnect()
   }, [])
 
-  const allViews = useMemo(
-    () =>
-      sortByLastMessage(
-        conversations.map((c) =>
-          buildConversationView(c, orders, manualLinks, now, unansweredThreshold),
-        ),
-      ),
-    [conversations, orders, manualLinks, now, unansweredThreshold],
-  )
+  const allViews = useMemo(() => {
+    const views = conversations.map(c => buildConversationView(c, orders, manualLinks, now, unansweredThreshold))
+    // Native snapshots already carry Instagram's visual order, including pins.
+    return native ? views : sortByLastMessage(views)
+  }, [conversations, orders, manualLinks, now, unansweredThreshold, native])
 
   const priorityCounts = useMemo(() => countPriorities(allViews), [allViews])
 

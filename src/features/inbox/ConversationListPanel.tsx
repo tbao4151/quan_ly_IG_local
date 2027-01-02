@@ -130,7 +130,7 @@ export function ConversationListPanel({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div data-testid="inbox-scroll" className="flex-1 min-h-0 overflow-y-auto [overflow-anchor:none]">
         {loading ? (
           <div className="space-y-1 p-2" data-testid="conversation-list-loading">
             {Array.from({ length: 7 }).map((_, i) => (
@@ -165,12 +165,17 @@ export function ConversationListPanel({
           />
         ) : (
           <ul role="list" className="divide-y divide-slate-100 dark:divide-slate-800/80">
-            {views.map((view) => {
+            {views.map((view, index) => {
               const { conversation: conv, group, unansweredMinutes } = view
               const selected = conv.id === selectedId
               const needsReply = unansweredMinutes !== null
               return (
-                <li key={conv.id}>
+                <li key={conv.id} data-origin={conv.cached ? 'cache' : 'instagram'}>
+                  {conv.cached && !views[index - 1]?.conversation.cached && (
+                    <p className="bg-slate-50 px-3 py-1.5 text-[11px] text-slate-500 dark:bg-slate-800">
+                      Đã lưu · Chưa xác minh lại
+                    </p>
+                  )}
                   <button
                     type="button"
                     aria-current={selected ? "true" : undefined}
@@ -192,9 +197,10 @@ export function ConversationListPanel({
                       <Avatar name={conv.displayName} src={conv.avatarUrl} size="md" />
                       {conv.unread && (
                         <span
-                          aria-label="Chưa đọc"
-                          className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-white dark:bg-blue-400 dark:ring-slate-900"
-                        />
+                          aria-label={conv.unreadCount ? `${conv.unreadCount} tin nhắn chưa đọc` : 'Chưa đọc'}
+                          className={cn("absolute -top-0.5 -right-0.5 rounded-full bg-blue-600 ring-2 ring-white dark:ring-slate-900",
+                            conv.unreadCount ? "min-w-4 px-1 text-center text-[10px] text-white" : "size-2.5")}
+                        >{conv.unreadCount}</span>
                       )}
                     </div>
 
@@ -230,8 +236,7 @@ export function ConversationListPanel({
                             : 'text-slate-500 dark:text-slate-400',
                         )}
                       >
-                        {conv.cached && <span className="mr-1 font-medium text-amber-700 dark:text-amber-300">Đã lưu</span>}
-                        {conv.lastMessagePreview}
+                        {conv.lastMessagePreview || (conv.cached ? 'Ngoài danh sách đang tải' : '')}
                       </p>
 
                       <div className="mt-1.5 flex flex-wrap items-center gap-1">

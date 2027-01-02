@@ -123,6 +123,12 @@ Lượt sau sửa chọn dòng đã đọc từ UI production Chrome headless n�
 
 InboxScreen chỉ cấp đơn cho hội thoại đã xác minh khớp ID, giữ highlight ngay khi chọn. Sau lỗi mở đọc lại /inbox một lần, bỏ qua ý định cũ. Giữ nguyên Orders Store, OrderInfoPanel, cột H, đối chiếu thủ công và tích hợp Google Sheets. Lượt A → B → C trên dữ liệu thật hiện đúng đơn C sau 373 ms và không có toast lỗi. Đồng bộ Sheets chỉ đọc trả 128 đơn, hiển thị 2/2 đơn hôm nay. Alt+Tab, minimize, maximize, di chuyển và chuyển bốn màn hình đạt. Typecheck, lint, 77 Vitest, build, 9 E2E (31,1 giây), npm audit 0. CI của e89323b thành công. Xem [báo cáo Windows](NATIVE_CHROME_HOTFIX.md) về cách đo, log đã ẩn dữ liệu, giới hạn và lần phục hồi sau popup Restore. Còn kiểm tra nhấp nháy trước ghép, modal/dropdown khi có trường hợp thực tế phù hợp và DPI khác. Không ghi dữ liệu thật.
 
+### Live Inbox 1 — 02/01/2027
+
+Mốc sạch b7ddc2d. Khi tiếp quản cả ba tab IG_TAB_LOST, kết nối lại bằng đúng Agent, cả ba connected. Tái hiện 17 dòng cache đứng trước 9 dòng Primary, dòng ghim và dòng chưa đọc đã có trong snapshot. Đọc [phân tích và cơ chế mới](LIVE_INBOX_SYNC.md). Đã thêm kiểm tra version độc lập, sự kiện khi root thay thế, thứ tự hiển thị và vị trí cuộn. E2E localhost đo Primary 104 ms, General 101 ms, Requests 92 ms. Chưa suy ra độ trễ tin thật. Không thay clipping hay Sheets. Tiếp theo là đồng bộ thủ công và quản lý dữ liệu cục bộ.
+
+Lượt kiểm tra Windows phase 1 đạt typecheck, lint, 78 Vitest, build, 10 E2E (33,7 giây) và npm audit 0.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

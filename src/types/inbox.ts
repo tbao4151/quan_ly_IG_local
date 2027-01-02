@@ -31,6 +31,7 @@ export interface Conversation {
   folder: InboxFolder
   /** Instagram native read state for the shop account. */
   unread: boolean
+  unreadCount?: number
   lastMessageAt: string
   /** Instagram may display only a relative time, with no absolute timestamp. */
   lastMessageTimeLabel?: string

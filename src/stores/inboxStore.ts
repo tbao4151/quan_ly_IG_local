@@ -68,6 +68,11 @@ export const useInboxStore = create<InboxState>((set, get) => ({
   error: null,
 
   loadConversations: async () => {
+    const live = getServices().live
+    if (live) {
+      await live.refreshSelection().catch(() => set({ error: 'Không tải được danh sách hội thoại.' }))
+      return
+    }
     set({ loadingConversations: true, error: null })
     try {
       const conversations = await getServices().inbox.listConversations()

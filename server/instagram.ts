@@ -122,13 +122,20 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         ? new Date(stamp).toISOString()
         : ''
     }
+    const unreadCount = (el: HTMLElement) => {
+      const labels = [el, ...el.querySelectorAll('[aria-label]')]
+      for (const item of labels) {
+        const count = item.getAttribute('aria-label')?.trim().match(/^(\d{1,6}) (?:unread messages?|tin nhắn chưa đọc)$/i)
+        if (count && Number(count[1])) return Number(count[1])
+      }
+    }
     const elements = new Map<string, HTMLElement>()
     const rows: Conversation[] = []
     const hints: Record<string, string> = {}
-    const anchors = list(document, 'a[href*="/direct/t/"]').slice(0, 100)
+    const anchors = list(inbox ?? document, 'a[href*="/direct/t/"],a[href*="/direct/requests/t/"]').slice(0, 100)
     for (const a of anchors) {
       const link = new URL(a.getAttribute('href')!, location.href)
-      const id = link.pathname.match(/^\/direct\/t\/(\d{1,40})\/?$/)?.[1]
+      const id = link.pathname.match(/^\/direct\/(?:requests\/)?t\/(\d{1,40})\/?$/)?.[1]
       const lines = a.innerText
         .split('\n')
         .map((s) => s.trim())
@@ -138,7 +145,8 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         continue
       elements.set(id, a)
       const preview = (lines[1] || '').slice(0, 280)
-      const unread =
+      const count = unreadCount(a)
+      const unread = !!count ||
         !!list(a, '[aria-label="Unread"],[aria-label="Chưa đọc"]').length ||
         /^(Unread|Chưa đọc)(,|:|$)/i.test(label(a))
       const outgoing = /^(You|Bạn):\s/i.test(preview)
@@ -147,7 +155,9 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         displayName: name,
         folder,
         unread,
+        unreadCount: count,
         lastMessageAt: time(a),
+        lastMessageTimeLabel: a.querySelector('abbr')?.innerText.trim().slice(0, 32),
         lastMessagePreview: preview,
         lastMessageDirection: outgoing ? 'outgoing' : unread && preview ? 'incoming' : 'unknown',
         instagramUrl: link.href,
@@ -175,7 +185,8 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       )?.innerText.trim().slice(0, 280) ?? ''
       if (!timeLabel || !preview ||
           !(title[0].compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
-      const unread = list(row, '[aria-label],div').some((el) =>
+      const count = unreadCount(row)
+      const unread = !!count || list(row, '[aria-label],div').some((el) =>
         /^(Unread|Chưa đọc)$/i.test(label(el)) &&
         !!(at.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
       )
@@ -189,7 +200,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       const picture = row.querySelector('img')?.getAttribute('src')
       const filename = picture?.split('?')[0].match(/\/(\d{5,}_\d{5,}_\d{5,}_n)\./)?.[1]
       // No image URL is returned, loaded by the CRM or used to authorize a click.
-      hints[key.id] = JSON.stringify(filename ? [name, filename] : [folder, name, preview, timeLabel])
+      hints[key.id] = JSON.stringify(filename ? [name, filename] : [name, preview])
       const username = list(row, 'span[dir]').map(el => el.innerText.trim())
         .find(text => text === name && /^@[\w.]{1,30}$/.test(text))?.slice(1)
       rows.push({
@@ -197,6 +208,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         displayName: name,
         folder,
         unread,
+        unreadCount: count,
         lastMessageAt: time(row),
         lastMessageTimeLabel: timeLabel,
         lastMessagePreview: preview,
@@ -205,6 +217,10 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         readOnly: true,
       })
     }
+    // Virtualized lists can change CSS positions without moving DOM nodes.
+    // Preserve the order Instagram draws, including pins and mixed links/buttons.
+    const positions = new Map([...elements].map(([id, el]) => [id, el.getBoundingClientRect().top]))
+    rows.sort((a, b) => positions.get(a.id)! - positions.get(b.id)!)
     let container = elements.values().next().value?.parentElement
     while (container && inbox?.contains(container) && !['auto', 'scroll'].includes(getComputedStyle(container).overflowY))
       container = container.parentElement

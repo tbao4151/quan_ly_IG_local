@@ -22,6 +22,8 @@ interface Orders {
   state: SheetsConnectionState
 }
 interface Inbox {
+  revision?: number
+  epoch?: string
   native?: boolean
   selected?: string | null
   unverified?: boolean
@@ -54,11 +56,14 @@ export interface Live {
   mark: (ids: string[]) => Promise<AppNotification[]>
   clear: () => Promise<AppNotification[]>
 }
-export function acceptsOrders(current: Orders, next: Orders, snapshot: boolean) {
+type Version = Pick<Orders, 'revision' | 'epoch'>
+export function acceptsSnapshot(current: Version, next: Version, snapshot: boolean) {
   if (!current.epoch) return true
   if (current.epoch !== next.epoch) return snapshot
   return (next.revision ?? 0) >= (current.revision ?? 0)
 }
+
+export const acceptsOrders = acceptsSnapshot
 
 export function createLiveServices(): AppServices {
   const defaults = createDefaultSettings()
@@ -80,6 +85,8 @@ export function createLiveServices(): AppServices {
     patch: Partial<Snapshot>,
     event: Update = { type: 'patch', id: 0, at: new Date().toISOString() },
   ) => {
+    if (patch.agent && !acceptsSnapshot(state.agent, patch.agent, event.type === 'snapshot'))
+      delete patch.agent
     if (patch.sheets && !acceptsOrders(state.sheets, patch.sheets, event.type === 'snapshot'))
       delete patch.sheets
     Object.assign(state, patch)

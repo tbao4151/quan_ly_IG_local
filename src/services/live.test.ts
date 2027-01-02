@@ -1,5 +1,5 @@
 import { it, expect, vi } from 'vitest'
-import { acceptsOrders, createLiveServices } from './live'
+import { acceptsSnapshot, acceptsOrders, createLiveServices } from './live'
 import { WebSpeechService } from './mock/localServices'
 
 it('fails closed until a live session exists and never exposes raw ranges', async () => {
@@ -56,6 +56,13 @@ it('never sends text to cloud voices or uses an implicit speech fallback', async
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it('rejects delayed inbox responses even with an unchanged selection', () => {
+  const current = { epoch: 'agent', revision: 10 }
+  expect(acceptsSnapshot(current, { ...current, revision: 9 }, true)).toBe(false)
+  expect(acceptsSnapshot(current, { ...current, revision: 11 }, false)).toBe(true)
+  expect(acceptsSnapshot(current, { epoch: 'old', revision: 99 }, false)).toBe(false)
 })
 
 it('rejects stale HTTP and stream updates, accepting a new backend only on a snapshot', () => {
