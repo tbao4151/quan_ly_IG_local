@@ -137,6 +137,13 @@ Commit 661dad3 đã qua GitHub Actions. Nút Đồng bộ Instagram đọc ba tr
 
 CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CACHE_MANAGEMENT.md). Bỏ dọn threads sau 24 giờ cả trong index lẫn SQLite, bỏ giới hạn loại bỏ dòng cũ tự động. Chỉ giữ metadata rút gọn trên đĩa. Cài đặt hiển thị số dòng, byte SQLite, trạng thái, thời gian, nút đồng bộ và xác nhận reset. Thay nguyên tử một giá trị sau khi xác minh ba DOM, giữ dữ liệu nếu bị chặn. Windows sau khởi động mới đọc 15 dòng, 4.373 byte, khớp truy vấn SQLite chỉ đọc, cả ba nguồn connected. Không reset thật. Fixture đã thử hủy, reset liên tiếp, mất nguồn, khóa song song, lỗi ghi, giữ bản nháp, khóa nghiệp vụ, khôi phục. Đạt typecheck, lint, 81 Vitest, build, 10 E2E (33,8 giây) và audit 0. Đang đo CPU và nghiệm thu Windows.
 
+### Tiếp quản và checkpoint phase 4 — Live Inbox
+
+- HEAD khi tiếp quản ac710eb trên feature/native-chrome-integration, cùng remote. Không có staged, stash hay file chưa theo dõi. Kiểm tra 20 commit, diff, mã và tài liệu. Một backend, một helper, một Agent riêng với ba nguồn connected và một App Mode. Các commit 661dad3, ad227f9, ac710eb có CI thành công.
+- Giữ và hoàn thiện bốn tệp đang sửa server/agent.ts, server/instagram.ts, server/inboxIndex.ts, e2e/live-sync.spec.ts. Gộp callback MutationObserver đến lần đọc tiếp theo, đo thời điểm thay đổi danh sách, bỏ qua upsert nếu dữ liệu quét không đổi. Khi ngắt nguồn, bản sao trong rows từng có thể trùng ID với dòng đã chuyển nơi khác và bị loại cả hai. Đồng nhất trạng thái cached tại index và vô hiệu hóa chữ ký từng nguồn. Giữ khóa dòng khi đổi tên trên cùng nút cùng ảnh, luôn kiểm tra lại phiên bản trước click.
+- Thêm kiểm tra server/instagram.test.ts, server/inboxIndex.test.ts, e2e/native-inbox.spec.ts và hai cửa sổ trong e2e/live-sync.spec.ts. Phản hồi thủ công từ trước reset giao trễ sau reset, dòng cũ vẫn bị loại. Đã chạy typecheck, lint, 83 Vitest, build, 10 E2E (33,7 giây), npm audit 0. Lượt localhost đơn 102/91/92 ms tương ứng Chính/Chung/Chờ. Mẫu đầu Primary thật từ sự kiện DOM đến CRM 90 ms. Không xác định đây là tin nhắn mới.
+- Chưa reset cache thật, gửi tin hoặc ghi Sheets. Còn thu mẫu idle và nghiệm thu popup, focus, các tương tác Windows khả thi. Bổ sung PERFORMANCE_REPORT và TEST_REPORT, theo dõi Actions commit cuối. Có thể dùng git log -1 để xác định chính xác checkpoint.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

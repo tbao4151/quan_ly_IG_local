@@ -20,6 +20,7 @@ export class Verification extends SafeError {
   }
 }
 export interface Visible {
+  mutationAt?: number
   draft?: boolean
   clicked?: boolean
   /** Page visibility is independent of Windows foreground activation. */
@@ -47,6 +48,10 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
   ensure(url.origin === origin, 'Tab không còn ở Instagram.')
   if (/^\/(accounts|challenge|checkpoint|captcha|auth_platform)\//.test(url.pathname)) throw new Verification()
   const data = await page.evaluate(({ expected, intent, native }): Visible => {
+    // Acknowledge the pending observer burst before reading this layout.
+    const signal = window as Window & { flowerMutationAt?: number }
+    const mutationAt = signal.flowerMutationAt
+    signal.flowerMutationAt = undefined
     const visible = (n: Element) => n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'
     const list = (root: ParentNode, s: string) => Array.from(root.querySelectorAll<HTMLElement>(s)).filter(visible)
     const label = (el: HTMLElement) => el.getAttribute('aria-label') || el.innerText.trim()
@@ -168,7 +173,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     const buttons = inbox ? list(inbox, '[role=button]').filter((el) =>
       !el.closest('a[href],[role=tablist]') && !!el.querySelector('abbr') && !!el.querySelector('span[dir] span[title]'),
     ).slice(0, 100) : []
-    const view = window as Window & { flowerRows?: WeakMap<Element, { name: string; id: string }> }
+    const view = window as Window & { flowerRows?: WeakMap<Element, { name: string; id: string; picture?: string }> }
     for (const row of buttons) {
       const title = list(row, 'span[dir] span[title]').filter(el =>
         el.innerText.trim() === el.title.trim() && !el.closest('[role=status],[aria-live],abbr'),
@@ -191,14 +196,16 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         !!(at.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING),
       )
       view.flowerRows ??= new WeakMap()
+      const picture = row.querySelector('img')?.getAttribute('src')
+      const filename = picture?.split('?')[0].match(/\/(\d{5,}_\d{5,}_\d{5,}_n)\./)?.[1]
       let key = view.flowerRows.get(row)
-      if (!key || key.name !== name) {
-        key = { name, id: 'view:' + crypto.randomUUID() }
+      // A name change on the same mounted button with the same picture can
+      // update its preview. Never reuse a key for a different profile picture.
+      if (!key || key.picture !== filename || (!filename && key.name !== name)) {
+        key = { name, id: 'view:' + crypto.randomUUID(), picture: filename }
         view.flowerRows.set(row, key)
       }
       elements.set(key.id, row)
-      const picture = row.querySelector('img')?.getAttribute('src')
-      const filename = picture?.split('?')[0].match(/\/(\d{5,}_\d{5,}_\d{5,}_n)\./)?.[1]
       // No image URL is returned, loaded by the CRM or used to authorize a click.
       hints[key.id] = JSON.stringify(filename ? [name, filename] : [name, preview])
       const username = list(row, 'span[dir]').map(el => el.innerText.trim())
@@ -322,7 +329,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       }
     }
     return {
-      account, folder, rows, thread, title, messages, blocked, recognized, loading,
+      account, folder, rows, thread, title, messages, blocked, recognized, loading, mutationAt,
       accountConflict: handles.size > 1, visible: !document.hidden, focused: document.hasFocus(),
       rowEvidence: selectedRows.length > 1 ? 'ambiguous' : selectedRows.length === 1 ? 'aria' :
         selectedRow ? 'click-route' : 'none',

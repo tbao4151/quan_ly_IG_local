@@ -105,6 +105,16 @@ test('native panel requests one verified DOM click and never builds a composer',
     })
     const buyer = (name: string) => row.filter({ hasText: name })
     await expect(buyer('Buyer C')).toBeVisible()
+    // Virtual buttons have no thread href or absolute time on the real list.
+    const virtual = await source.locator('#list > [role=button]').last().elementHandle()
+    await virtual!.evaluate(el => {
+      el.querySelector('abbr')!.textContent = 'now'
+      el.querySelectorAll('span[dir]')[1].textContent = 'You: newest'
+      el.parentElement!.prepend(el)
+    })
+    await expect(row.first()).toContainText('Buyer C')
+    await expect(row.first()).toContainText('You: newest')
+    await expect(row.first()).toContainText('now')
     await source.getByText('Buyer B').click()
     await expect(buyer('Buyer B')).toHaveAttribute('aria-current', 'true')
     const chosen = () => service.agent.conversations.find(c => c.id === service.agent.snapshot.selected)?.displayName

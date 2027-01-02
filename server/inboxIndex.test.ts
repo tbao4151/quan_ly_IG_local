@@ -98,3 +98,18 @@ it('retires a verified old row after rename, reordering, and reappearance withou
   expect(index.rows('primary').map(c => c.id)).toEqual([b.id, renamed.id])
   store.close()
 })
+
+it('does not resurrect a stale disconnected copy of a moved thread', () => {
+  const store = new Storage(':memory:')
+  const index = new InboxIndex(store)
+  index.merge('shop', 'primary', [row], {}, 0)
+  index.markCached('primary')
+  expect(index.rows('primary')[0].cached).toBe(true)
+  index.merge('shop', 'primary', [row], {}, 0)
+  expect(index.rows('primary')[0].cached).toBeFalsy()
+  index.markCached('primary')
+  index.merge('shop', 'general', [{ ...row, folder: 'general' }], {}, 0)
+  expect(index.rows('primary')).toEqual([])
+  expect(index.summary.total).toBe(1)
+  store.close()
+})

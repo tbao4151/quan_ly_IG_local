@@ -16,6 +16,7 @@ export class InboxIndex {
   private key = ''
   private signature = ''
   private bytes = 0
+  private lastScan = new Map<InboxFolder, string>()
   constructor(private storage: Storage) {}
 
   restore(account: string) {
@@ -23,6 +24,7 @@ export class InboxIndex {
     if (this.key === key) return
     this.key = key
     this.entries.clear()
+    this.lastScan.clear()
     const saved = this.storage.read<Entry[]>(key, [])
     this.signature = hash(saved)
     this.bytes = this.storage.valueBytes(key)
@@ -33,6 +35,19 @@ export class InboxIndex {
       const restored = { ...row, id, cached: true }
       this.entries.set(id, { ...entry, row: { ...restored, previewVersion: previewVersion(restored) } })
     }
+  }
+
+  markCached(folder: InboxFolder) {
+    this.lastScan.delete(folder)
+    for (const entry of this.entries.values()) {
+      if (entry.row.folder === folder && !entry.row.cached) entry.row = { ...entry.row, cached: true }
+    }
+  }
+
+  private retire(id: string) {
+    const old = this.entries.get(id)
+    if (old) this.lastScan.delete(old.row.folder)
+    this.entries.delete(id)
   }
 
   private upsert({ folder, rows, hints = {}, offset = 0 }: Batch, binding?: { thread: string; row: string }) {
@@ -60,13 +75,13 @@ export class InboxIndex {
       if (hint && candidates?.length && candidates.length === keys.get(hint) &&
           (candidates.length === 1 || candidates.every(c => !c.thread))) {
         for (const candidate of candidates) {
-          if (!thread || !candidate.thread || candidate.thread === thread) this.entries.delete(candidate.row.id)
+          if (!thread || !candidate.thread || candidate.thread === thread) this.retire(candidate.row.id)
         }
         byHint.delete(hint)
       }
       const prior = thread && byThread.get(thread)
-      if (prior) this.entries.delete(prior)
-      this.entries.delete(row.id)
+      if (prior) this.retire(prior)
+      this.retire(row.id)
       this.entries.set(row.id, { row, hint, offset, thread })
     }
   }
@@ -94,8 +109,11 @@ export class InboxIndex {
   merge(account: string, folder: InboxFolder, rows: Conversation[], hints: Record<string, string>, offset: number,
     binding?: { thread: string; row: string }) {
     this.restore(account)
+    const fingerprint = hash([rows, hints, offset, binding && rows.some(row => row.id === binding.row) ? binding : null])
+    if (this.lastScan.get(folder) === fingerprint) return
     this.upsert({ folder, rows, hints, offset }, binding)
     this.persist()
+    this.lastScan.set(folder, fingerprint)
   }
 
   // Stage the replacement first. One SQLite statement atomically replaces just this shop's cache.

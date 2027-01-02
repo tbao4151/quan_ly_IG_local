@@ -328,6 +328,18 @@ it('recognizes a Direct profile-link header without relying on browser focus or 
   expect((await read()).title).toBeUndefined()
 })
 
+it('keeps a mounted renamed row with unchanged picture but invalidates its old click version', async () => {
+  await page.goto(origin + '/direct/inbox/')
+  await page.setContent(buttonInbox('Primary').replace('<abbr', '<img src="/10000_11111_22222_n.jpg"><abbr'))
+  const first = (await read()).rows[0]
+  await page.locator('span[title]').evaluate(el => { el.setAttribute('title', 'Customer B'); el.textContent = 'Customer B' })
+  const next = (await read()).rows[0]
+  expect(next.id).toBe(first.id)
+  expect(previewVersion(next)).not.toBe(previewVersion(first))
+  await page.locator('img').evaluate(img => { img.setAttribute('src', '/10000_11111_22223_n.jpg') })
+  expect((await read()).rows[0].id).not.toBe(first.id)
+})
+
 it('detects a closed tab', async () => {
   const closed = await browser.newPage()
   await closed.goto(origin + '/direct/inbox/')

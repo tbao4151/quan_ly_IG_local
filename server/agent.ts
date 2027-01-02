@@ -88,10 +88,12 @@ export class Agent {
   get native() {
     return this.localBrowser ? !!this.localBrowser.native : process.platform === 'win32' && !!process.env.FLOWER_NATIVE
   }
+  private readonly listChanges: Partial<Record<InboxFolder, number>> = {}
   private readonly epoch = randomUUID()
   private revision = 0
   get snapshot() {
     return {
+      listChanges: { ...this.listChanges },
       cache: this.native ? this.index.summary : undefined,
       syncedAt: this.syncedAt,
       syncing: this.syncing,
@@ -125,8 +127,10 @@ export class Agent {
         this.confirmed = undefined
       }
       this.stats.delete(source)
-      if (this.native)
-        this.rows.set(source, (this.rows.get(source) ?? []).map(row => ({ ...row, cached: true })))
+      if (this.native) {
+        this.index.markCached(source)
+        this.rows.set(source, this.index.rows(source))
+      }
       else this.rows.delete(source)
       this.messages.delete(source)
     }
@@ -225,13 +229,16 @@ export class Agent {
     if (this.native) {
       this.index.merge(account, f, next, state.hints ?? {}, state.offset ?? 0, this.confirmed)
       for (const source of folders) {
-        if (source === f || this.states.get(source)?.status === 'connected')
-          this.rows.set(source, this.index.rows(source))
+        this.rows.set(source, this.index.rows(source))
       }
     } else this.rows.set(f, next)
-    const changed = selectionChanged ||
-      JSON.stringify(this.rows.get(f)) !== JSON.stringify(prior) ||
-      JSON.stringify(messages) !== JSON.stringify(this.messages.get(f))
+    const reorderedOrEdited = JSON.stringify(this.rows.get(f)) !== JSON.stringify(prior)
+    if (reorderedOrEdited) {
+      const at = state.mutationAt
+      if (typeof at === 'number' && Number.isSafeInteger(at) && at > 0 && at <= Date.now()) this.listChanges[f] = at
+      else delete this.listChanges[f]
+    }
+    const changed = selectionChanged || reorderedOrEdited || JSON.stringify(messages) !== JSON.stringify(this.messages.get(f))
     this.messages.set(f, messages)
     this.status(f, 'connected', next.some((r) => r.readOnly)
       ? 'Theo dõi danh sách đang tải trên Instagram.'
@@ -278,7 +285,7 @@ export class Agent {
         this.verificationError = undefined
         this.selectionVersion++
         this.pages.clear()
-        for (const f of folders) this.fail(f, 'IG_TAB_LOST')
+        if (!this.closing) for (const f of folders) this.fail(f, 'IG_TAB_LOST')
       })
     }
     for (const f of folders) {
@@ -376,7 +383,7 @@ export class Agent {
       }
     }
     return page.evaluate(() => {
-      const w = window as unknown as Window & { flowerActivated?: () => void; flowerChanged: () => void; flowerObserver?: MutationObserver }
+      const w = window as unknown as Window & { flowerActivated?: () => void; flowerChanged: () => void; flowerMutationAt?: number; flowerObserver?: MutationObserver }
       const root = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ?? document
         .querySelector('a[href*="/direct/t/"]')
         ?.closest('[role=list],nav,aside,[role=navigation]')
@@ -384,7 +391,13 @@ export class Agent {
       // The navigation root itself can be replaced by the SPA. Watch its
       // attachment separately and avoid scanning on composer mutations.
       let current = root
-      const notify = () => w.flowerChanged()
+      // At most one Playwright binding call per burst, even during scroll.
+      // inspect() releases the latch synchronously at the next DOM read.
+      const notify = () => {
+        if (w.flowerMutationAt !== undefined) return
+        w.flowerMutationAt = Date.now()
+        w.flowerChanged()
+      }
       const observer = new MutationObserver(notify)
       const listen = () => {
         observer.disconnect()
@@ -498,6 +511,7 @@ export class Agent {
     } catch {
       throw new SafeError('Không ghi được cache Instagram. Kiểm tra dung lượng và quyền ghi cục bộ.')
     }
+    for (const folder of folders) delete this.listChanges[folder]
     this.observed.clear()
     this.stats.clear()
     this.messages.clear()

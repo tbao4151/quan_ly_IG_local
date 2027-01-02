@@ -90,6 +90,8 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
       }, base + 3, { timeout: 2000 })
       test.info().annotations.push({ type: 'live-' + ['primary','general','requests'][i],
         description: String(Number(await updated.jsonValue()) - start) })
+      const mutation = service.agent.snapshot.listChanges[(['primary','general','requests'] as const)[i]]
+      expect(mutation).toBeGreaterThanOrEqual(start - 1000)
       expect(await ids()).toEqual([base + 3, base, base + 1, base + 2])
       expect(service.agent.conversations.find(c => c.id === String(base + 3))).toMatchObject({
         unreadCount: 3, lastMessageAt: '2027-01-02T07:30:00.000Z',
@@ -125,15 +127,41 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await expect(primary.locator('textarea')).toBeFocused()
     expect(primary.url()).toMatch(/\/t\/101\/$/)
     await expect(page.getByTestId('conv-item-101')).toHaveAttribute('aria-current','true')
+    // A thread can leave one tab and enter another without changing identity.
+    await general.locator('a[href="/direct/t/202/"]').evaluate(a => a.remove())
+    await requests.locator('#rows').evaluate(list => {
+      list.insertAdjacentHTML('afterbegin', '<a href="/direct/t/202/">C<br>Moved</a>')
+    })
+    await expect.poll(() => service.agent.conversations.filter(c => c.id === '202')
+      .map(c => [c.folder, c.lastMessagePreview])).toEqual([['requests','Moved']])
+    await expect(page.getByTestId('conv-item-202')).toHaveCount(1)
     // Removing a row from the virtual list retains it for search. No writes to the website.
     await general.locator('a[href="/direct/t/209/"]').evaluate(n => n.remove())
     await expect(page.getByTestId('conv-item-209').locator('..')).toHaveAttribute('data-origin','cache')
     const manual = service.agent.syncInbox()
     await expect(service.agent.syncInbox(true)).rejects.toThrow('Đang xử lý')
     await manual
+    expect(service.agent.conversations.find(c => c.id === '202')?.folder).toBe('requests')
     const before = service.agent.snapshot.cache!
     expect(before.total).toBe(13)
     expect(before.bytes).toBeGreaterThan(0)
+    // Hold the response in a second CRM window while resetting from the first.
+    // Both subscribe to the same server's SSE stream.
+    const other = await page.context().newPage()
+    await other.goto('http://127.0.0.1:5296')
+    const obsolete = other.getByTestId('conv-item-209')
+    await expect(obsolete).toHaveCount(1)
+    let release!: () => void
+    const delayed = new Promise<void>(done => { release = done })
+    let captured = false
+    await other.route('**/inbox/sync', async route => {
+      const response = await route.fetch()
+      captured = true
+      await delayed
+      await route.fulfill({ response })
+    })
+    await other.getByTestId('sync-inbox').click()
+    await expect.poll(() => captured).toBe(true)
     await page.getByTestId('nav-settings').click()
     const reset = page.getByRole('button', { name: 'Reset cache hội thoại' })
     const confirm = page.getByRole('button', { name: 'Reset và đồng bộ lại' })
@@ -144,6 +172,11 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await confirm.click()
     await expect(page.getByText('Đã reset cache và nạp các dòng đang có trên Instagram.')).toBeVisible()
     expect(service.agent.snapshot.cache!.total).toBe(12)
+    await expect(obsolete).toHaveCount(0)
+    release()
+    await expect(other.getByTestId('sync-inbox')).toBeEnabled()
+    await expect(obsolete).toHaveCount(0)
+    await other.close()
     await service.agent.syncInbox(true)
     expect(service.agent.snapshot.cache!.total).toBe(12)
     await page.getByTestId('nav-inbox').click()
