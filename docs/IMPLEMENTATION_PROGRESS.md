@@ -170,6 +170,11 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - CI 53252709715 hết thời gian chờ sự kiện crash 2,5 giây ở cả hai lần. Tách giới hạn chờ renderer trong e2e/live-sync.spec.ts thành 15 giây, giữ kiểm tra trạng thái mất trang và hồi phục. Trên Windows luồng bốn màn hình từng hết 30 giây giữa bài, tăng riêng thời lượng toàn bài trong e2e/flower-crm.spec.ts. Không nới ngưỡng Live Inbox. Đã chạy lại typecheck, lint, 84 Vitest, build, 11 E2E (46,2 giây), audit 0. Đợi CI theo SHA mới.
 - Đã thu đủ năm lượt trên 300 giây, 30/30 đồng bộ thủ công. Đang kiểm tra các picker, native và chuẩn bị báo cáo cuối. Không thao tác dữ liệu thật ngoài đọc.
 
+### 2027-01-02 · Sự kiện mất trang trên runner Linux
+
+- CI 53284761092 của 6213ae1 vẫn không phát sự kiện crash sau 15 giây, loại trừ giả thuyết chỉ thiếu thời gian chờ ngắn. e2e/live-sync.spec.ts dùng Page.crash trên Windows, Target.closeTarget trên hệ điều hành khác. Kiểm tra chung mất trang, từ chối reset, target mới, khôi phục đủ ba nguồn và context mới. Đã thử riêng Target.closeTarget thành công trên Chrome Windows biệt lập. Không làm sập Agent thật.
+- Chạy lại trên Windows đạt typecheck, lint, 84 Vitest, build, 11 E2E trong 49,5 giây, audit 0. Cần kiểm tra CI mới. Đã thử emoji, sticker, mở rồi hủy chọn tệp, menu, Note, dropdown, resize và scripts/native/probe.mjs. Tiếp tục cập nhật báo cáo và nạp bản đã kiểm tra.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

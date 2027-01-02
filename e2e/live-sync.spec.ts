@@ -299,14 +299,24 @@ test('rehydrates Requests, survives target loss and reconnects a disposable brow
     expect(agent.snapshot.verifiedFolder).toBe('requests')
     expect(agent.snapshot.cache?.total).toBe(12)
     const session = await local.context.newCDPSession(primary)
-    // The desktop action timeout is too short for a renderer exit on Linux CI.
-    const crashed = primary.waitForEvent('crash', { timeout: 15000 })
-    void session.send('Page.crash').catch(() => {})
-    await crashed
+    // Windows exercises the real renderer crash path. The Ubuntu runner's
+    // Chrome does not emit 'crash' for Page.crash. Exercise actual target
+    // loss there through CDP and require the same reconnect invariant.
+    if (process.platform === 'win32') {
+      const crashed = primary.waitForEvent('crash', { timeout: 15000 })
+      void session.send('Page.crash').catch(() => {})
+      await crashed
+    } else {
+      const { targetInfo } = await session.send('Target.getTargetInfo')
+      const closed = primary.waitForEvent('close', { timeout: 15000 })
+      await session.send('Target.closeTarget', { targetId: targetInfo.targetId })
+      await closed
+    }
     await expect.poll(() => agent.statuses[0].errorCode).toBe('IG_TAB_LOST')
     await expect(agent.syncInbox(true)).rejects.toThrow('ba nguồn')
     await agent.connect()
     expect(connected()).toBe(3)
+    expect(agent.snapshot.sourcePageIdentity!.primary?.target).not.toBe(before.primary?.target)
     await agent.focusTab('primary')
     const previous = agent.snapshot.visibleInstagramPage
     await local.context.close()
