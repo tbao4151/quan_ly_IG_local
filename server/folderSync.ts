@@ -27,12 +27,16 @@ export function mergedInbox(rows: Conversation[]) {
 
 // Repair only the displaced background list. No foreground activation, thread
 // click or history traversal. Recheck recent interaction and editable content in-page.
-export async function restoreList(page: Page, origin: string, source: InboxFolder, from: InboxFolder, checkedAt: number) {
-  const restored = await page.evaluate(({ origin, source, from, label, checkedAt }) => {
+export async function restoreList(page: Page, origin: string, source: InboxFolder, from: InboxFolder, checkedAt: number,
+  thread?: string) {
+  const restored = await page.evaluate(({ origin, source, from, label, checkedAt, thread }) => {
     const last = (window as Window & { flowerInteractionAt?: number }).flowerInteractionAt
     if (location.origin !== origin || (last && last >= checkedAt) ||
-        !/^\/direct\/(inbox|requests)\/?$/.test(location.pathname) ||
-        document.querySelector('[role=dialog],[role=menu],[contenteditable=true],textarea') ||
+        (thread ? ![('/direct/t/' + thread), ('/direct/requests/t/' + thread)].includes(location.pathname.replace(/\/$/, ''))
+          : !/^\/direct\/(inbox|requests)\/?$/.test(location.pathname)) ||
+        document.querySelector('[role=dialog],[role=menu],input[type=password]') ||
+        Array.from(document.querySelectorAll<HTMLElement>('[contenteditable=true],textarea')).some(el =>
+          el instanceof HTMLTextAreaElement ? !!el.value : !!el.innerText.trim()) ||
         Array.from(document.querySelectorAll<HTMLInputElement>('input[type=file]')).some(el => el.files?.length))
       return false
     if (source === 'requests' || from === 'requests') {
@@ -46,6 +50,6 @@ export async function restoreList(page: Page, origin: string, source: InboxFolde
     if (tabs.length !== 1) return false
     tabs[0].click()
     return true
-  }, { origin, source, from, checkedAt, label: labels[source].source })
+  }, { origin, source, from, checkedAt, thread, label: labels[source].source })
   if (!restored) throw new InboxFailure('IG_FOLDER_MISMATCH')
 }

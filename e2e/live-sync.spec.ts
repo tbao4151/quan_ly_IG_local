@@ -350,6 +350,15 @@ test('rehydrates Requests, survives target loss and reconnects a disposable brow
     expect(local.context.pages()[0].url()).toMatch(/\/direct\/t\/101\/$/)
     await agent.focusTab('primary')
     expect(agent.snapshot.selected).toBe('101')
+    const [a, b] = local.context.pages()
+    await a.getByRole('tab', { name: 'General' }).click()
+    await expect.poll(() => agent.snapshot.verifiedFolder).toBe('general')
+    await expect.poll(connected).toBe(3)
+    await expect(b.getByRole('tab', { name: 'Primary' })).toHaveAttribute('aria-selected', 'true')
+    // Switching lists with both threads open must not click the other B.
+    expect(a.url()).toMatch(/\/direct\/t\/101\/$/)
+    expect(b.url()).toMatch(/\/direct\/t\/201\/$/)
+    expect(agent.snapshot.selected).not.toBe('201')
   } finally {
     await agent.close()
     store.close()

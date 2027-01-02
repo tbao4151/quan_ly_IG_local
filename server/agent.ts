@@ -677,10 +677,10 @@ export class Agent {
       this.repairs.delete(peer)
       return true
     }
-    if (!this.activeSource || this.activeSource === f || latest.thread ||
+    if (!this.activeSource || this.activeSource === f ||
         this.commanding || this.navigation.busy) return false
     this.repairs.add(page)
-    await restoreList(page, this.origin, f, actual, checkedAt)
+    await restoreList(page, this.origin, f, actual, checkedAt, latest.thread)
     if (f === 'requests' || actual === 'requests') {
       const path = f === 'requests' ? '/direct/requests/' : '/direct/inbox/'
       await page.waitForURL(this.origin + path, { waitUntil: 'domcontentloaded', timeout: 8000 })

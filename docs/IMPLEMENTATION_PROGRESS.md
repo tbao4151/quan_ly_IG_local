@@ -175,6 +175,12 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - CI 53284761092 của 6213ae1 vẫn không phát sự kiện crash sau 15 giây, loại trừ giả thuyết chỉ thiếu thời gian chờ ngắn. e2e/live-sync.spec.ts dùng Page.crash trên Windows, Target.closeTarget trên hệ điều hành khác. Kiểm tra chung mất trang, từ chối reset, target mới, khôi phục đủ ba nguồn và context mới. Đã thử riêng Target.closeTarget thành công trên Chrome Windows biệt lập. Không làm sập Agent thật.
 - Chạy lại trên Windows đạt typecheck, lint, 84 Vitest, build, 11 E2E trong 49,5 giây, audit 0. Cần kiểm tra CI mới. Đã thử emoji, sticker, mở rồi hủy chọn tệp, menu, Note, dropdown, resize và scripts/native/probe.mjs. Tiếp tục cập nhật báo cáo và nạp bản đã kiểm tra.
 
+### 2027-01-02 · Đổi danh sách khi hai trang đều có hội thoại mở
+
+- cfbf98e đã qua Actions 53285183639. Bấm trực tiếp General trên cửa sổ Primary khi cả hai trang đều có thread xác minh lại được General, nhưng Primary trên trang nền dư thừa còn IG_FOLDER_MISMATCH vì điều kiện cũ chặn mọi trang có thread.
+- Đã chỉnh server/agent.ts, server/folderSync.ts, e2e/live-sync.spec.ts và LIVE_INBOX_SYNC. Trước khi đổi thẻ, kiểm tra đúng URL quan sát được, cả ba bản nháp, nội dung đang nhập, tệp đính kèm, menu và thao tác mới. Fixture hai thread trùng tên giữ nguyên cả hai URL, chỉ đổi danh sách. Không cấp quyền hiển thị đơn nếu mất bằng chứng khách.
+- Typecheck, lint, 84 Vitest, build, 11 E2E (48,2 giây), audit 0. Tiếp theo nạp bản sạch, xác minh lại hai thread đã đọc nếu an toàn, hoàn tất tài liệu với kết quả hiệu năng và kiểm tra Actions.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.
