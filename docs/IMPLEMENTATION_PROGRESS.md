@@ -105,6 +105,14 @@ Lượt cuối Instagram thật 26/6/1, 18 dòng đã lưu, 33 có preview và g
 
 Windows với PW_CHANNEL=chrome qua typecheck, lint, 75 Vitest, build, 9 E2E (28,4 giây), audit 0.
 
+### Hotfix ngày 02/01/2027 — Chẩn đoán và clipping
+
+Baseline sạch 2fb7ab4, Git checkpoint cục bộ checkpoint/hotfix-native-2fb7ab4. Ảnh desktop riêng trong %LOCALAPPDATA%\FlowerCRM\diagnostics, không đưa lên Git. Ở 120 DPI, nội dung và hit-test bắt đầu tại (500,82), vùng cắt (9,178) rộng 1030 cao 907 trong cửa sổ ngoài (491,-96). Desktop trước sửa có nền #f3f3f3 phía trên, dù Windows báo hit-test vùng này thuộc CRM. Thử độc lập tắt DWMWA_SYSTEMBACKDROP_TYPE trên đúng HWND Agent làm mất vùng xám. Tắt vẽ khung ngoài của DWM làm mất bóng cửa sổ. Khôi phục thuộc tính khi tách, không sửa Profile 1. NativeChromePanel làm tròn theo hai mép, Sonner nằm bên panel trống. Ảnh sau sửa lấy đủ desktop với CRM ở foreground. Kiểm tra 75 Vitest, 9 E2E (29,9 giây), gồm toast khi đóng và mở panel, typecheck, lint, build và audit 0.
+
+Lượt baseline chọn một dòng đã đọc có preview cuối từ shop và đúng một đơn. Highlight 24 ms, endpoint mở trả 502 sau 4.392 ms, unverified và panel không có đơn. CommandQueue đang đổi mọi lỗi sau click thành cảnh báo gửi lại. Không thay đổi backend Sheets.
+
+Đo hai lượt liên tiếp 67,02 và 67,11 giây. Tổng 844 mẫu cùng focus CRM và cùng client, viewport và region. Đếm tạm trong helper, khoảng 65 giây đầu có 37 gói, 1 SetWindowPos, 2 SetWindowRgn và 2 DWM. Khoảng 65 giây idle tiếp theo có 36 gói giống nhau, 244 lượt kiểm tra và 0 lần ghi ở cả ba loại. CPU một lõi lần hai của helper 0,070%, backend 0,885%, nhóm Agent 17,137%. Không thay heartbeat. Thanh tự động hóa do Chrome tự vẽ vẫn tồn tại ngoài vùng cắt. Không có bằng chứng vòng lặp ghi lúc idle, chưa khẳng định mất nhấp nháy trước lúc ghép.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

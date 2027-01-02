@@ -16,10 +16,19 @@ function measurePanel(panel: HTMLElement): Placement {
   if (document.hidden || document.querySelector('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], dialog[open]'))
     return { mode: 'hide' }
   const r = panel.getBoundingClientRect()
-  const pixels = (n: number) => Math.round(n * window.devicePixelRatio)
+  const scale = window.devicePixelRatio
+  const pixels = (n: number) => Math.round(n * scale)
+  const x = Math.ceil(r.left * scale), y = Math.ceil(r.top * scale)
   if (r.left <= 0 || r.top <= 0 || r.width <= 0 || r.height <= 0) return { mode: 'hide' }
+  // A sibling HWND is above every HTML layer. Keep toasts on a free side
+  // even when the order panel is collapsed.
+  const right = window.innerWidth - r.right
+  const useLeft = right < 220
+  const style = document.documentElement.style
+  style.setProperty('--crm-toast-space', (useLeft ? r.left : right) + 'px')
+  style.setProperty('--crm-toast-end', (useLeft ? window.innerWidth - r.left : 0) + 'px')
   return {
-    mode: 'place', x: pixels(r.left), y: pixels(r.top), width: pixels(r.width), height: pixels(r.height),
+    mode: 'place', x, y, width: Math.floor(r.right * scale) - x, height: Math.floor(r.bottom * scale) - y,
     viewportWidth: pixels(window.innerWidth), viewportHeight: pixels(window.innerHeight),
   }
 }
@@ -56,7 +65,7 @@ export function NativeChromePanel() {
     }
     const change = () => {
       if (timer) return
-      timer = window.setTimeout(() => { timer = 0; void submit() }, 50)
+      timer = window.requestAnimationFrame(() => { timer = 0; void submit() })
     }
     const resize = new ResizeObserver(change)
     resize.observe(el)
@@ -64,16 +73,19 @@ export function NativeChromePanel() {
     modal.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'data-state'] })
     const heartbeat = window.setInterval(() => void submit(true), 1800)
     window.addEventListener('resize', change)
-    document.addEventListener('visibilitychange', change)
+    const visibility = () => void submit(true)
+    document.addEventListener('visibilitychange', visibility)
     void submit()
     return () => {
       closed = true
+      document.documentElement.style.removeProperty('--crm-toast-space')
+      document.documentElement.style.removeProperty('--crm-toast-end')
       resize.disconnect()
       modal.disconnect()
       clearInterval(heartbeat)
-      clearTimeout(timer)
+      cancelAnimationFrame(timer)
       window.removeEventListener('resize', change)
-      document.removeEventListener('visibilitychange', change)
+      document.removeEventListener('visibilitychange', visibility)
       void live.place({ mode: 'hide' }).catch(() => {})
     }
   }, [detached])

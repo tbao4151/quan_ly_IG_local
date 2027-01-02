@@ -126,6 +126,17 @@ test('native panel requests one verified DOM click and never builds a composer',
     rows.push({ values: order })
     await sync.click()
     await expect(detail).toContainText('First order')
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Đã kiểm tra lại' }).first()
+    await expect(toast).toBeVisible()
+    const overlapsNative = () => toast.evaluate(el => {
+      const panel = document.querySelector('[data-testid="native-chrome"]')!.getBoundingClientRect()
+      const rect = el.getBoundingClientRect()
+      return rect.left < panel.right && rect.right > panel.left
+    })
+    await expect.poll(overlapsNative).toBe(false)
+    await page.getByTestId('toggle-order-panel').click()
+    await expect.poll(overlapsNative).toBe(false)
+    await page.getByTestId('toggle-order-panel').click()
     await expect(buyer('Buyer C')).toContainText('Đã đặt hàng')
     order[8] = cell('Edited order')
     await sync.click()

@@ -18,6 +18,7 @@ public sealed class Dock : ApplicationContext {
     readonly IntPtr host, guest;
     readonly int hostPid, guestPid;
     readonly CrmWin32.Rect original;
+    readonly CrmWin32.DockFrame frame;
     readonly bool maximized, minimized;
     readonly WinEvent events;
     readonly IntPtr foregroundHook, hostHook, guestHook;
@@ -48,6 +49,7 @@ public sealed class Dock : ApplicationContext {
         if (hostPid == pid || !String.Equals(Process.GetProcessById(hostPid).MainModule.FileName, path,
                 StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException();
         original = CrmWin32.Bounds(guest);
+        frame = new CrmWin32.DockFrame(guest);
         maximized = CrmWin32.IsZoomed(guest);
         minimized = CrmWin32.IsIconic(guest);
         if (!minimized) Hide("hidden");
@@ -125,6 +127,7 @@ public sealed class Dock : ApplicationContext {
                 Hide("small");
                 return;
             }
+            if (!frame.Constrain()) { Hide("failed"); return; }
             if (CrmWin32.IsIconic(guest) || CrmWin32.IsZoomed(guest)) {
                 if (!active) return;
                 if (!CrmWin32.Clip(guest, new CrmWin32.Rect { Right = 1, Bottom = 1 })) { Hide("failed"); return; }
@@ -186,6 +189,7 @@ public sealed class Dock : ApplicationContext {
         foreach (IntPtr h in new [] { foregroundHook, hostHook, guestHook }) if (h != IntPtr.Zero) UnhookWinEvent(h);
         if (CrmWin32.Pid(guest) != guestPid || (!placed && !hidden)) return;
         if (placed) CrmWin32.Unclip(guest);
+        frame.Restore();
         if (!maximized && !minimized) {
             CrmWin32.SetWindowPos(guest, IntPtr.Zero, original.Left, original.Top, original.Width, original.Height, 0x54);
         } else CrmWin32.ShowWindowAsync(guest, minimized ? 9 : 3);

@@ -41,6 +41,42 @@ public static class CrmWin32 {
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
     [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
 
+    [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr w, int key, out int value, int bytes);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr w, int key, ref int value, int bytes);
+
+    // The Windows 11 system backdrop is composed outside the GDI window region.
+    // Keep the original settings for detach and never touch the host window.
+    public sealed class DockFrame {
+        const int RenderingEnabled = 1, RenderingPolicy = 2, SystemBackdrop = 38;
+        const int Disabled = 1, NoBackdrop = 1;
+        readonly IntPtr window;
+        readonly int backdrop, policy;
+        readonly bool hasBackdrop, hasPolicy;
+
+        public DockFrame(IntPtr w) {
+            window = w;
+            hasBackdrop = DwmGetWindowAttribute(w, SystemBackdrop, out backdrop, 4) == 0;
+            int enabled;
+            hasPolicy = DwmGetWindowAttribute(w, RenderingEnabled, out enabled, 4) == 0;
+            policy = enabled == 0 ? Disabled : 0; // Use window style on restore.
+        }
+        bool Set(int key, int value) {
+            return DwmSetWindowAttribute(window, key, ref value, 4) == 0;
+        }
+        public bool Constrain() {
+            int current;
+            if (hasBackdrop && DwmGetWindowAttribute(window, SystemBackdrop, out current, 4) == 0 &&
+                current != NoBackdrop && !Set(SystemBackdrop, NoBackdrop)) return false;
+            if (hasPolicy && DwmGetWindowAttribute(window, RenderingEnabled, out current, 4) == 0 &&
+                current != 0 && !Set(RenderingPolicy, Disabled)) return false;
+            return true;
+        }
+        public void Restore() {
+            if (hasPolicy) Set(RenderingPolicy, policy);
+            if (hasBackdrop) Set(SystemBackdrop, backdrop);
+        }
+    }
+
     public static Rect ClipBounds(IntPtr w) {
         Rect r;
         return GetWindowRgnBox(w, out r) == 2 ? r : new Rect();

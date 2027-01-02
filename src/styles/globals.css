@@ -1,6 +1,12 @@
 @import "@fontsource-variable/inter";
 @import "tailwindcss";
 
+/* Reserve space for Sonner's close button outside the native Chrome viewport. */
+:root[style*="--crm-toast-space"] [data-sonner-toaster][data-x-position="right"] {
+  --width: min(356px, calc(var(--crm-toast-space) - var(--offset-right) - 18px)) !important;
+  right: calc(var(--crm-toast-end) + var(--offset-right)) !important;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
