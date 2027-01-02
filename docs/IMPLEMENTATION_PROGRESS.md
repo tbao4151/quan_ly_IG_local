@@ -158,6 +158,12 @@ CI ad227f9 thành công. Cache theo tài khoản tại [CACHE_MANAGEMENT.md](CAC
 - Windows chạy typecheck, lint, 84 Vitest, build, 10 E2E Chrome (38,3 giây), audit 0. Các bài mới ở inboxIndex.test, live.test và live-sync.spec. Lượt riêng 101/105/95 ms từ thay đổi fixture đến UI. Chưa phải đo tin đến thật. Đã thu mẫu docked 305 giây trên bản cũ, đang đo tách cửa sổ.
 - Tiếp theo kiểm tra Actions của checkpoint này bằng git log -1, build lại ở HEAD sạch và restart có kiểm tra bản nháp. Nghiệm thu UIA trên Windows, phase 3–7, thu ảnh chỉ cục bộ và cập nhật báo cáo. Không ghi Sheets, không gửi tin hay reset cache thật.
 
+### 2027-01-02 · Xác minh danh sách trên Windows và khôi phục target, phase 1–3, 6, 9
+
+- Checkpoint 0dbe046 đã qua Actions 53251026975. Phát hiện thêm trên Windows 125% và tái hiện trong profile Chrome bỏ đi. document.hidden báo false ở cả ba trang. Sau một lần quét, verifiedFolder có thể bị ghi đè bởi Requests. Chỉnh server/agent.ts và folderSync.ts để gắn lựa chọn với page được kích hoạt, bảo vệ tương tác mới, giữ thứ tự ý định theo từng client và đợi tác vụ đang đồng bộ. Khi đổi từ General sang Requests, cần đợi trang nền tải lại đúng danh sách trước khi chọn General. Đã điều chỉnh inboxConnection.ts và instagram.test.ts. Bổ sung số lượng lỗi cấu trúc trong instagram.ts. Có lần Primary chỉ đọc được 8/9 dòng. Chưa xác định chắc chắn loại dòng tại thời điểm đó. Không ghi nhận thành công khi thiếu dòng.
+- Trên bản cục bộ sau khi sửa, UI Automation xác nhận Chính, Chung, Chờ khớp Primary, General, Message requests, cả ba chiều ngược và chuỗi năm lần nhanh về Primary. Đối chiếu 9/9 dòng thật Primary, 3/3 nguồn và Sheets. Ảnh ready-* lưu riêng trong diagnostics. Thử mất renderer trên localhost cho thấy reload bị Playwright từ chối. Chỉ thay target danh sách đã crash khi reconnect có đủ điều kiện. E2E live-sync.spec.ts kiểm tra khôi phục Requests, mất context, thay target, khách trùng tên khác nguồn, reconnect không rời thread, phản hồi trễ và lệnh đồng thời.
+- Đã chạy typecheck, lint, 84 Vitest, production build, 11 E2E Chrome (46,4 giây), npm audit 0. Tiếp theo kiểm tra Actions, hoàn tất 3 lượt đo liên tục, nghiệm thu khách đã đọc, OrderInfoPanel, kiểm tra lại native và nạp bản build sạch. Không reset cache thật, không gửi tin, không ghi dữ liệu nghiệp vụ. Xem mã checkpoint bằng git log -1.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

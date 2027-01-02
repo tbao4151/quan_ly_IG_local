@@ -4,10 +4,11 @@ import { mkdtempSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Storage } from '../server/storage'
+import { Agent, type LocalBrowser } from '../server/agent'
 import { application } from '../server/application'
 import { createDefaultSettings } from '../src/domain/settingsRules'
 
-const html = `<!doctype html><meta charset="utf-8"><a href="/shop/" aria-label="Profile">Shop</a>
+const htmlFixture = `<!doctype html><meta charset="utf-8"><a href="/shop/" aria-label="Profile">Shop</a>
 <main><div role="navigation"><div role="tablist"><button role="tab" aria-selected="true">Primary</button>
 <button role="tab">General</button></div><div id="rows" style="display:flex;flex-direction:column"></div></div>
 <header hidden><h2>B</h2></header><textarea></textarea></main>
@@ -51,7 +52,7 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
   const context = await browser.newContext()
   const origin = 'http://127.0.0.1:5295'
   await context.route('**/*', route => route.request().url().startsWith(origin + '/direct/')
-    ? route.fulfill({ contentType: 'text/html', body: html }) : route.abort())
+    ? route.fulfill({ contentType: 'text/html', body: htmlFixture }) : route.abort())
   const directory = mkdtempSync(join(tmpdir(), 'direct-live-'))
   mkdirSync(join(directory, 'data'))
   const settings = createDefaultSettings()
@@ -222,14 +223,16 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await check('primary')
     await expect(folder('primary')).toHaveAttribute('aria-busy', 'false')
     const client = randomUUID()
+    const concurrent = service.agent.syncInbox()
     await service.agent.focusTab('primary', { client, sequence: 2 })
+    await concurrent
+    await service.agent.focusTab('primary', { client: randomUUID(), sequence: 1 })
     await expect(service.agent.focusTab('general', { client, sequence: 1 })).rejects.toThrow('IG_SUPERSEDED')
-    // Headless contexts normally expose every target as visible. Model the
-    // real inactive tab for this fixture only and leave its document in place.
-    await general.evaluate(() => {
-      Object.defineProperty(document, 'hidden', { configurable: true, value: true })
-      document.querySelector('textarea')!.remove()
-    })
+    // Chrome under Playwright can report all three pages visible at once.
+    // A full scan must not select the last background page.
+    await service.agent.syncInbox()
+    await check('primary')
+    await general.locator('textarea').evaluate(el => el.remove())
     await primary.evaluate(() => history.pushState({}, '', '/direct/inbox/'))
     const identities = service.agent.snapshot.sourcePageIdentity!
     if (!identities.primary?.id || !identities.general?.id || !identities.requests?.id)
@@ -246,7 +249,6 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     await expect.poll(() => service.agent.snapshot.verifiedFolder).toBe('primary')
     await expect.poll(() => service.agent.statuses.every(s => s.status === 'connected')).toBe(true)
     await expect(folder('all')).toHaveAttribute('aria-selected','true')
-    await general.evaluate(() => Reflect.deleteProperty(document, 'hidden'))
     await requests.close()
     await expect.poll(() => service.agent.statuses[2].status).toBe('lost')
     await expect(service.agent.syncInbox(true)).rejects.toThrow('ba nguồn')
@@ -264,5 +266,81 @@ test('Direct pushes D ahead of A B C on all sources and keeps the active draft a
     expect(context.pages()).toHaveLength(3)
   } finally {
     await service.stop()
+  }
+})
+
+test('rehydrates Requests, survives target loss and reconnects a disposable browser context', async ({ browser }) => {
+  test.setTimeout(45000)
+  const origin = 'http://127.0.0.1:5295'
+  const create = async () => {
+    const context = await browser.newContext()
+    await context.route('**/*', route => route.request().url().startsWith(origin + '/direct/')
+      ? route.fulfill({ contentType: 'text/html', body: htmlFixture.replace('<textarea></textarea>', '') })
+      : route.abort())
+    return context
+  }
+  const store = new Storage(':memory:')
+  const local: LocalBrowser = { context: await create(), native: true, origin }
+  const agent = new Agent('', store, () => {}, () => 'shop', async () => {}, () => {}, local)
+  const connected = () => agent.statuses.filter(s => s.status === 'connected').length
+  try {
+    await agent.connect()
+    await agent.focusTab('general')
+    const [primary, general] = local.context.pages()
+    const before = agent.snapshot.sourcePageIdentity!
+    expect(new Set(Object.values(before).map(page => page?.target)).size).toBe(3)
+    // Same target navigates to Requests, while its redundant background
+    // target must hydrate Primary first before it can recover General.
+    await general.goto(origin + '/direct/requests/')
+    await expect.poll(() => agent.snapshot.verifiedFolder).toBe('requests')
+    await expect.poll(connected, { timeout: 10000 }).toBe(3)
+    expect(agent.snapshot.sourcePageIdentity!.requests?.target).toBe(before.general?.target)
+    await agent.syncInbox()
+    expect(agent.snapshot.verifiedFolder).toBe('requests')
+    expect(agent.snapshot.cache?.total).toBe(12)
+    const session = await local.context.newCDPSession(primary)
+    const crashed = primary.waitForEvent('crash')
+    void session.send('Page.crash').catch(() => {})
+    await crashed
+    await expect.poll(() => agent.statuses[0].errorCode).toBe('IG_TAB_LOST')
+    await expect(agent.syncInbox(true)).rejects.toThrow('ba nguồn')
+    await agent.connect()
+    expect(connected()).toBe(3)
+    await agent.focusTab('primary')
+    const previous = agent.snapshot.visibleInstagramPage
+    await local.context.close()
+    await expect.poll(connected).toBe(0)
+    expect(agent.snapshot.selected).toBeNull()
+    expect(agent.snapshot.verifiedFolder).toBeUndefined()
+    expect(agent.conversations.every(row => row.cached)).toBe(true)
+    local.context = await create()
+    await agent.connect()
+    await agent.focusTab('primary')
+    expect(agent.snapshot.visibleInstagramPage).not.toBe(previous)
+    expect(connected()).toBe(3)
+    expect(agent.snapshot.cache?.total).toBe(12)
+    expect(local.context.pages()).toHaveLength(3)
+    const client = randomUUID()
+    const open = (id: string, sequence: number) => {
+      const row = agent.conversations.find(c => c.id === id)!
+      return agent.openNative({ id, source: row.folder, version: row.previewVersion!, key: randomUUID(),
+        intent: { client, sequence } })
+    }
+    // B exists in all three folders. A stale click and a folder activation
+    // must not overwrite the most recent verified B.
+    const burst = await Promise.allSettled([
+      open('101', 1), agent.focusTab('requests', { client, sequence: 2 }), open('201', 3),
+    ])
+    expect(burst.map(r => r.status)).toEqual(['rejected', 'rejected', 'fulfilled'])
+    expect(agent.snapshot).toMatchObject({ selected: '201', verifiedFolder: 'general' })
+    await open('101', 4)
+    expect(agent.snapshot).toMatchObject({ selected: '101', verifiedFolder: 'primary' })
+    await agent.connect()
+    expect(local.context.pages()[0].url()).toMatch(/\/direct\/t\/101\/$/)
+    await agent.focusTab('primary')
+    expect(agent.snapshot.selected).toBe('101')
+  } finally {
+    await agent.close()
+    store.close()
   }
 })

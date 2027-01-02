@@ -222,8 +222,8 @@ it('waits for hydration and replacement of stale rows after a list tab switch', 
   const first = await read()
   const switched = { ...first, folder: 'general' as const }
   const refreshed = { ...switched, rows: [{ ...first.rows[0], id: 'view:other' }] }
-  const sequence = [{ ...first, loading: true }, first, switched, refreshed]
-  const select = vi.fn(async () => {})
+  const sequence = [{ ...first, loading: true }, { ...first, recognized: false }, first, switched, refreshed]
+  const select = vi.fn(async () => { expect(sequence).toHaveLength(2) })
   const ready = await waitForInbox(async () => sequence.shift() ?? refreshed, 'shop', 'general', select)
   expect(ready).toBe(refreshed)
   expect(select).toHaveBeenCalledTimes(1)

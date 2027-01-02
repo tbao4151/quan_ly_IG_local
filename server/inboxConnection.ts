@@ -61,7 +61,7 @@ export async function waitForInbox(
     if (issue === 'IG_ACCOUNT_MISSING' || issue === 'IG_ACCOUNT_CONFLICT' || issue === 'IG_ACCOUNT_MISMATCH')
       throw new InboxFailure(issue)
     const signature = JSON.stringify(state.rows.map((r) => [r.id, r.displayName, r.lastMessagePreview]))
-    if (issue === 'IG_FOLDER_MISMATCH' && !selected && folder !== 'requests' && state.folder !== 'requests') {
+    if (issue === 'IG_FOLDER_MISMATCH' && state.recognized && !selected && folder !== 'requests' && state.folder !== 'requests') {
       oldRows = state.rows.length ? signature : undefined
       selected = true
       await select()

@@ -25,6 +25,12 @@ Trước đây page được gắn cố định với nguồn lúc khởi độn
 - Chọn nguồn từ SSE chỉ cập nhật store, không gọi lại lệnh Chrome. Giữ nguyên chế độ Tất cả. Nếu hai trang vẫn sai nguồn, kiểm tra bản nháp, hoàn tất thao tác đang dở rồi chọn lại thẻ CRM. Không tự thử lại hành động nghiệp vụ.
 - Snapshot nội bộ có verifiedFolder, visibleInstagramPage, sourcePageIdentity với số page, windowId, bí danh băm của target và thời điểm kiểm tra từng trang. Đây là lần quan sát gần nhất. listChanges và listApplied đo từ đợt DOM đến lúc áp dụng thay đổi ở Agent. Phiên bản build được ghi tại /snapshot và thuộc tính data-build của html, hậu tố dirty chỉ bản dựng khi mã đang thay đổi.
 
+### Kiểm tra trạng thái hiển thị
+
+Chrome chạy qua Playwright có thể trả document.hidden bằng false trên cả ba trang. Không suy ra trang đang được người dùng xem từ cờ này hoặc từ thứ tự quét. Dùng tín hiệu kích hoạt từ tương tác thật, page đã đưa lên trước, trạng thái DOM và ánh xạ theo target. Snapshot tách documentVisible với visible. Khi chưa đủ bằng chứng lúc khởi động có thể chưa có verifiedFolder. Một lần quét nền không được phép thay nguồn đang xem. Đối chiếu UI Automation trong cửa sổ docked khi nghiệm thu.
+
+Khi renderer bị crash, Agent đánh dấu mất nguồn. Chỉ Kết nối lại mới cho phép thay trang danh sách đã crash trong context của Agent nếu đã quan sát không có bản nháp. Không áp dụng cho URL thread, Chrome cá nhân hoặc cửa sổ chưa xác minh. Khi mất cả context, loại mọi ánh xạ và xác minh mới trước khi dùng lại. Cột rowIssues chỉ đếm dạng cấu trúc không nhận diện được, không chứa chuỗi nội dung DOM.
+
 ## Phạm vi
 
 Tab nền có thể bị Chrome giới hạn. Thời gian nhận tin trước khi web Instagram cập nhật DOM nằm ngoài phép đo. Dòng bị tháo khỏi DOM phải được tải lại mới có bằng chứng mới. Trong khi mất kết nối, chỉ xem dữ liệu cũ. Không có cam kết thời gian thực cho lịch sử ngoài DOM.

@@ -35,12 +35,15 @@ export class Agent {
   private activeSource?: InboxFolder
   private verifiedFolder?: InboxFolder
   private readonly evidence = new WeakMap<Page, {
-    folder?: InboxFolder; visible: boolean; verified: boolean; draft: boolean; checkedAt: number
+    rowIssues?: Record<string, number>
+    candidates?: number; recognizedRows: number; focused: boolean
+    folder?: InboxFolder; documentVisible: boolean; verified: boolean; draft: boolean; checkedAt: number
   }>()
   private sourceOf(page: Page) {
     return folders.find(f => this.pages.get(f) === page)
   }
   private pages = new Map<InboxFolder, Page>()
+  private crashed = new WeakSet<Page>()
   private states = new Map<InboxFolder, AgentSourceState>()
   private rows = new Map<InboxFolder, Conversation[]>()
   private messages = new Map<InboxFolder, Message[]>()
@@ -102,11 +105,12 @@ export class Agent {
   private revision = 0
   get snapshot() {
     return {
-      verifiedFolder: this.verifiedFolder,
-      visibleInstagramPage: this.verifiedFolder && this.pageIds.get(this.pages.get(this.verifiedFolder)!)?.id,
+      verifiedFolder: this.verifiedFolder === this.activeSource ? this.verifiedFolder : undefined,
+      visibleInstagramPage: this.activeSource && this.pageIds.get(this.pages.get(this.activeSource)!)?.id,
       sourcePageIdentity: this.native ? Object.fromEntries(folders.map(f => {
         const page = this.pages.get(f)
-        return [f, page && !page.isClosed() ? { ...this.pageIds.get(page), ...this.evidence.get(page) } : null]
+        return [f, page && !page.isClosed() ? { ...this.pageIds.get(page), ...this.evidence.get(page),
+          visible: this.activeSource === f && !!this.evidence.get(page)?.documentVisible } : null]
       })) : undefined,
       listChanges: { ...this.listChanges },
       listApplied: { ...this.listApplied },
@@ -165,10 +169,12 @@ export class Agent {
     ensure(!this.paused && !this.closing)
     const page = this.pages.get(f)
     ensure(page && !page.isClosed(), 'Tab đã đóng. Nhấn Kết nối lại.')
+    if (this.crashed.has(page)) throw new InboxFailure('IG_TAB_LOST')
     try {
       const state = await inspect(page, this.origin, intent, this.native)
       ensure(this.pages.get(f) === page && !page.isClosed(), 'Trang Instagram đã đổi.')
-      this.evidence.set(page, { visible: !!state.visible, folder: state.folder, draft: !!state.draft,
+      this.evidence.set(page, { documentVisible: !!state.visible, folder: state.folder, draft: !!state.draft,
+        rowIssues: state.rowIssues, candidates: state.candidates, recognizedRows: state.rows.length, focused: !!state.focused,
         verified: !validateInbox(state, this.account(), f), checkedAt: Date.now() })
       return state
     } catch (e) {
@@ -313,7 +319,11 @@ export class Agent {
     }
     for (const f of folders) {
       const existing = this.pages.get(f)
-      if (!existing || existing.isClosed()) {
+      // Playwright rejects even reload() on a crashed target. Only an
+      // explicit reconnect may replace an owned list without a known draft.
+      const replace = existing && this.crashed.has(existing) && this.evidence.get(existing)?.draft === false &&
+        [this.origin + '/direct/inbox/', this.origin + '/direct/requests/'].includes(existing.url())
+      if (!existing || existing.isClosed() || replace) {
         const initialUrl = f === 'requests' ? requestsUrl : inboxUrl
         const page =
           this.context
@@ -324,6 +334,12 @@ export class Agent {
                 [initialUrl, 'about:blank', 'chrome://newtab/'].includes(p.url()),
             ) ?? (await this.context.newPage())
         this.pages.set(f, page)
+        if (existing && replace && !existing.isClosed()) await existing.close()
+        page.on('crash', () => {
+          const source = this.sourceOf(page)
+          this.crashed.add(page)
+          if (!this.closing && source) this.fail(source, 'IG_TAB_LOST')
+        })
         page.on('close', () => {
           const f = this.sourceOf(page)
           if (!this.closing && f) this.fail(f, 'IG_TAB_LOST')
@@ -372,6 +388,12 @@ export class Agent {
         if (page.url().startsWith(this.origin + '/') && !page.isClosed()) {
           const current = await this.read(f)
           if (current.draft) throw new InboxFailure('IG_DRAFT')
+          if (this.native && current.thread) {
+            // A reconnect must not navigate away from a verified conversation.
+            await this.observe(page)
+            this.apply(f, current)
+            continue
+          }
         }
         const target = this.origin + (f === 'requests' ? '/direct/requests/' : '/direct/inbox/')
         if (page.url() !== target) await page.goto(target, {
@@ -390,6 +412,13 @@ export class Agent {
       } catch (e) {
         if (this.paused) throw e
         this.fail(f, inboxError(e))
+      }
+    }
+    if (this.native && !this.activeSource && !this.paused && !this.closing) {
+      const active = folders.filter(f => this.evidence.get(this.pages.get(f)!)?.focused)
+      if (active.length === 1) {
+        this.activeSource = active[0]
+        this.dirty.add(active[0])
       }
     }
   }
@@ -415,7 +444,7 @@ export class Agent {
       }
     }
     return page.evaluate(() => {
-      const w = window as unknown as Window & { flowerActivated?: () => void; flowerChanged: () => void; flowerMutationAt?: number; flowerObserver?: MutationObserver }
+      const w = window as unknown as Window & { flowerInteractionAt?: number; flowerActivated?: () => void; flowerChanged: () => void; flowerMutationAt?: number; flowerObserver?: MutationObserver }
       const root = document.querySelector('main [role=navigation], [role=main] [role=navigation]') ?? document
         .querySelector('a[href*="/direct/t/"]')
         ?.closest('[role=list],nav,aside,[role=navigation]')
@@ -449,7 +478,11 @@ export class Agent {
       })
       roots.observe(document, { subtree: true, childList: true })
       if (w.flowerActivated) {
-        const activate = (event: Event) => { if (event.isTrusted) w.flowerActivated?.() }
+        const activate = (event: Event) => {
+          if (!event.isTrusted) return
+          w.flowerInteractionAt = Date.now()
+          w.flowerActivated?.()
+        }
         window.addEventListener('focus', activate)
         document.addEventListener('pointerdown', activate, { capture: true, passive: true })
       }
@@ -603,12 +636,15 @@ export class Agent {
     const peer = this.pages.get(actual)
     if (!peer || peer.isClosed() || this.pageIds.get(peer)?.windowId !== this.pageIds.get(page)?.windowId)
       return false
-    const visible = state.visible && (!this.localBrowser || this.activeSource === f)
+    // Playwright may report document.hidden=false on every tab. Only the
+    // target activated by the user or bringToFront owns the visible list.
+    const visible = state.visible && this.activeSource === f
     if (!visible && this.repairs.has(page)) return false
     if (this.commanding || this.navigation.busy) {
       this.dirty.add(f)
       return true
     }
+    const checkedAt = Date.now()
     const states = await this.checkDrafts().catch(() => undefined)
     if (!states || this.closing || this.paused) return false
     const latest = states.get(f)!
@@ -616,12 +652,12 @@ export class Agent {
     if (latest.folder !== actual || validateInbox(latest, this.account(), actual) ||
         latest.visible !== state.visible || validateInbox(other, this.account(), actual)) return false
     if (visible) {
-      if (other.visible || this.commanding || this.navigation.busy) return false
+      if (this.activeSource !== f || this.commanding || this.navigation.busy) return false
       // Avoid committing the previous list while the SPA hydrates a new tab.
       const settled = await waitForInbox(() => this.read(f), this.account(), actual,
         async () => { throw new InboxFailure('IG_FOLDER_MISMATCH') }, 1700)
       if (this.commanding || this.navigation.busy || !settled.visible || settled.draft ||
-          peer.isClosed() || this.pages.get(f) !== page || this.pages.get(actual) !== peer) {
+          this.activeSource !== f || peer.isClosed() || this.pages.get(f) !== page || this.pages.get(actual) !== peer) {
         this.dirty.add(f)
         return true
       }
@@ -631,8 +667,8 @@ export class Agent {
       this.cancelBatch()
       this.pages.set(actual, page)
       this.pages.set(f, peer)
-      this.evidence.set(page, { visible: true, folder: actual, draft: false, verified: true, checkedAt: Date.now() })
-      this.evidence.set(peer, { visible: false, folder: actual, draft: false, verified: false, checkedAt: Date.now() })
+      this.evidence.get(page)!.verified = true
+      this.evidence.get(peer)!.verified = false
       this.activeSource = actual
       this.status(f, 'connecting', 'Đang khôi phục thẻ nền.')
       this.apply(actual, settled)
@@ -641,9 +677,10 @@ export class Agent {
       this.repairs.delete(peer)
       return true
     }
-    if (latest.visible || latest.thread || this.commanding || this.navigation.busy) return false
+    if (!this.activeSource || this.activeSource === f || latest.thread ||
+        this.commanding || this.navigation.busy) return false
     this.repairs.add(page)
-    await restoreList(page, this.origin, f, actual)
+    await restoreList(page, this.origin, f, actual, checkedAt)
     if (f === 'requests' || actual === 'requests') {
       const path = f === 'requests' ? '/direct/requests/' : '/direct/inbox/'
       await page.waitForURL(this.origin + path, { waitUntil: 'domcontentloaded', timeout: 8000 })
@@ -652,9 +689,10 @@ export class Agent {
     }
     const restored = await waitForInbox(() => this.read(f), this.account(), f, async () => {
       const now = await this.read(f)
-      if (!now.folder || now.draft || now.visible || now.thread || validateInbox(now, this.account(), now.folder))
+      if (!now.folder || now.draft || this.activeSource === f || now.thread ||
+          validateInbox(now, this.account(), now.folder))
         throw new InboxFailure('IG_FOLDER_MISMATCH')
-      if (actual === 'requests') await restoreList(page, this.origin, f, now.folder)
+      if (actual === 'requests') await restoreList(page, this.origin, f, now.folder, checkedAt)
     })
     this.apply(f, restored)
     this.repairs.delete(page)
@@ -712,8 +750,7 @@ export class Agent {
     const counts = { loaded: state.rows.length, visible: state.inViewport ?? state.rows.length, observed: keys.size }
     const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
     this.stats.set(f, counts)
-    if (!state.visible || (this.localBrowser && this.activeSource !== f)) return changed
-    this.activeSource = f
+    if (!state.visible || this.activeSource !== f) return changed
     const folderChanged = this.verifiedFolder !== f
     this.verifiedFolder = f
     const next = this.actual(state)
@@ -807,10 +844,17 @@ export class Agent {
           if (error instanceof SafeError) throw error
           throw new SafeError('Không khôi phục được thẻ hộp thư. Kiểm tra Instagram.')
         }
+      } else if (issue === 'IG_ROWS_SELECTOR') {
+        // An inactive virtual list can be unmounted. Its account and selected
+        // tab already matched. Activate once and still require real rows/empty.
+        await page.bringToFront()
+        await waitForInbox(() => this.read(source), this.account(), source,
+          async () => { throw new InboxFailure('IG_FOLDER_MISMATCH') }, 2500)
       } else ensure(!issue, 'Kiểm tra thẻ trong Instagram.')
       currentIntent()
       ensure(page === this.pages.get(source) && !page.isClosed(), 'Trang Instagram đã thay đổi.')
-      if (!before.visible || this.activeSource !== source) await page.bringToFront()
+      if (issue !== 'IG_ROWS_SELECTOR' && (issue || !before.visible || this.activeSource !== source))
+        await page.bringToFront()
       const current = await this.read(source)
       currentIntent()
       ensure(current.visible && !validateInbox(current, this.account(), source), 'Chưa xác minh được thẻ hộp thư.')
@@ -825,16 +869,17 @@ export class Agent {
   }
 
   private navigation = new LatestNavigation()
-  private lastIntent?: OpenRequest['intent']
+  private readonly lastIntent = new Map<string, number>()
 
   private acceptIntent(intent: OpenRequest['intent']) {
-    ensure(!this.syncing && !this.starting && !this.paused && !this.closing &&
+    ensure(!this.starting && !this.paused && !this.closing &&
       (!this.commanding || this.navigation.busy), 'Chrome chưa sẵn sàng.')
     if (intent) {
-      const previous = this.lastIntent
-      ensure(!previous || previous.client !== intent.client || previous.sequence < intent.sequence,
-        '[IG_SUPERSEDED] Đã chọn hội thoại khác.')
-      this.lastIntent = intent
+      ensure((this.lastIntent.get(intent.client) ?? 0) < intent.sequence,
+        '[IG_SUPERSEDED] Đã có lựa chọn mới hơn.')
+      this.lastIntent.delete(intent.client)
+      this.lastIntent.set(intent.client, intent.sequence)
+      if (this.lastIntent.size > 32) this.lastIntent.delete(this.lastIntent.keys().next().value!)
     }
     this.cancelBatch()
   }

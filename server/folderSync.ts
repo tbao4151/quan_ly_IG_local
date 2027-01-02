@@ -26,10 +26,11 @@ export function mergedInbox(rows: Conversation[]) {
 }
 
 // Repair only the displaced background list. No foreground activation, thread
-// click or history traversal. Recheck visibility and editable content in-page.
-export async function restoreList(page: Page, origin: string, source: InboxFolder, from: InboxFolder) {
-  const restored = await page.evaluate(({ origin, source, from, label }) => {
-    if (location.origin !== origin || !document.hidden ||
+// click or history traversal. Recheck recent interaction and editable content in-page.
+export async function restoreList(page: Page, origin: string, source: InboxFolder, from: InboxFolder, checkedAt: number) {
+  const restored = await page.evaluate(({ origin, source, from, label, checkedAt }) => {
+    const last = (window as Window & { flowerInteractionAt?: number }).flowerInteractionAt
+    if (location.origin !== origin || (last && last >= checkedAt) ||
         !/^\/direct\/(inbox|requests)\/?$/.test(location.pathname) ||
         document.querySelector('[role=dialog],[role=menu],[contenteditable=true],textarea') ||
         Array.from(document.querySelectorAll<HTMLInputElement>('input[type=file]')).some(el => el.files?.length))
@@ -45,6 +46,6 @@ export async function restoreList(page: Page, origin: string, source: InboxFolde
     if (tabs.length !== 1) return false
     tabs[0].click()
     return true
-  }, { origin, source, from, label: labels[source].source })
+  }, { origin, source, from, checkedAt, label: labels[source].source })
   if (!restored) throw new InboxFailure('IG_FOLDER_MISMATCH')
 }

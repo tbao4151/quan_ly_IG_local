@@ -20,6 +20,8 @@ export class Verification extends SafeError {
   }
 }
 export interface Visible {
+  rowIssues?: Record<string, number>
+  candidates?: number
   mutationAt?: number
   draft?: boolean
   clicked?: boolean
@@ -174,13 +176,19 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       !el.closest('a[href],[role=tablist]') && !!el.querySelector('abbr') && !!el.querySelector('span[dir] span[title]'),
     ).slice(0, 100) : []
     const view = window as Window & { flowerRows?: WeakMap<Element, { name: string; id: string; picture?: string }> }
+    const rowIssues: Record<string, number> = {}
+    const skip = (kind: string) => { rowIssues[kind] = (rowIssues[kind] ?? 0) + 1 }
     for (const row of buttons) {
       const title = list(row, 'span[dir] span[title]').filter(el =>
         el.innerText.trim() === el.title.trim() && !el.closest('[role=status],[aria-live],abbr'),
       )
       const name = title[0]?.title?.trim()
       const stamp = list(row, 'abbr')
-      if (!folder || !name || name.length > 180 || title.length !== 1 || stamp.length !== 1) continue
+      if (!folder || !name || name.length > 180 || title.length !== 1 || stamp.length !== 1) {
+        skip(!folder ? 'folder' : !name ? 'noTitle' : name.length > 180 ? 'titleLimit' :
+          title.length !== 1 ? 'multipleTitles' : 'time')
+        continue
+      }
       const at = stamp[0]
       const timeLabel = at.innerText.trim().slice(0, 32)
       const preview = list(row, 'span[dir]').find((el) =>
@@ -189,7 +197,10 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
         !!(el.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING),
       )?.innerText.trim().slice(0, 280) ?? ''
       if (!timeLabel || !preview ||
-          !(title[0].compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
+          !(title[0].compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+        skip(!timeLabel ? 'noTime' : !preview ? 'noPreview' : 'order')
+        continue
+      }
       const count = unreadCount(row)
       const unread = !!count || list(row, '[aria-label],div').some((el) =>
         /^(Unread|Chưa đọc)$/i.test(label(el)) &&
@@ -280,8 +291,9 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement ? !!el.value : !!el.innerText.trim(),
     )
     const loading = document.readyState === 'loading' || !!list(inbox ?? document, '[role=progressbar],[aria-busy=true]').length
+    const candidates = anchors.length + buttons.length
     const recognized = !!folder && !!account && location.pathname.startsWith('/direct/') &&
-      (rows.length > 0 || empty) && rows.length === anchors.length + buttons.length &&
+      (rows.length > 0 || empty) && rows.length === candidates &&
       new Set(rows.map(r => r.id)).size === rows.length
     const selectedRows = [...elements].filter(([, el]) =>
       el.matches('[aria-current=page],[aria-selected=true],[aria-pressed=true]') ||
@@ -329,7 +341,7 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
       }
     }
     return {
-      account, folder, rows, thread, title, messages, blocked, recognized, loading, mutationAt,
+      account, folder, rows, thread, title, messages, blocked, recognized, loading, mutationAt, candidates, rowIssues,
       accountConflict: handles.size > 1, visible: !document.hidden, focused: document.hasFocus(),
       rowEvidence: selectedRows.length > 1 ? 'ambiguous' : selectedRows.length === 1 ? 'aria' :
         selectedRow ? 'click-route' : 'none',
