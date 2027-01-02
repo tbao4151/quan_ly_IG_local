@@ -30,7 +30,8 @@ export function uniqueTarget(state: Visible, account: string, request: OpenReque
 }
 
 export function activeRow(state: Visible) {
-  if (!state.recognized || !state.thread || !state.title) return
+  if (!state.recognized || !state.thread || !state.title || state.rowEvidence === 'ambiguous') return
+  if (state.selectedRow && /^\d+$/.test(state.selectedRow) && state.selectedRow !== state.thread) return
   const candidates = state.rows.filter(r => r.displayName === state.title &&
     (r.id === state.thread || (r.readOnly && r.id === state.selectedRow)))
   if (candidates.length === 1) return candidates[0]
@@ -45,7 +46,7 @@ export class LatestNavigation {
 
   async run<T>(work: (current: () => void) => Promise<T>) {
     const ticket = ++this.ticket
-    const current = () => ensure(ticket === this.ticket, 'Đã chọn hội thoại khác.')
+    const current = () => ensure(ticket === this.ticket, '[IG_SUPERSEDED] Đã chọn hội thoại khác.')
     if (this.running) await this.running
     current()
     const result = work(current)

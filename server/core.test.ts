@@ -76,6 +76,12 @@ it('serializes, rejects replays, fails expired work and preserves uncertain resu
         throw Error('private')
       }),
     ).rejects.toThrow('Chưa xác định')
+    await expect(
+      queue.run({ ...command, key: randomUUID(), action: 'open' }, async (_, commit) => {
+        commit()
+        throw Error('private')
+      }),
+    ).rejects.toThrow('IG_OPEN_UNKNOWN')
     await expect(new CommandQueue(db, 0).run({ ...command, key: randomUUID() }, work)).rejects.toThrow('hết hạn')
     expect(JSON.stringify(db.db.prepare('SELECT * FROM commands').all())).not.toContain('private')
     db.write("'; DELETE FROM kv; --", 'ok')

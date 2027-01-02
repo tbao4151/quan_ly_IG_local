@@ -117,6 +117,10 @@ export class CommandQueue {
         return response
       } catch (error) {
         status(attempted ? 'unknown' : 'failed', attempted ? 'unverified' : 'blocked')
+        if (attempted && command.action === 'open') {
+          if (error instanceof SafeError) throw error
+          throw new SafeError('[IG_OPEN_UNKNOWN] Không thể kiểm tra kết quả mở hội thoại. Kiểm tra tab Instagram.', 502)
+        }
         if (attempted)
           throw new SafeError('Chưa xác định kết quả. Kiểm tra Instagram thủ công, không gửi lại.', 502)
         throw error

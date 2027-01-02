@@ -22,7 +22,10 @@ export class Verification extends SafeError {
 export interface Visible {
   draft?: boolean
   clicked?: boolean
-  foreground?: boolean
+  /** Page visibility is independent of Windows foreground activation. */
+  visible?: boolean
+  focused?: boolean
+  rowEvidence?: 'aria' | 'click-route' | 'ambiguous' | 'none'
   selectedRow?: string
   inViewport?: number
   hints?: Record<string, string>
@@ -96,14 +99,22 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     const active = matches.filter(([, pattern]) => selected.some((s) => pattern.test(s)))
     const folder = active.length === 1 ? active[0][0] : undefined
     const thread = location.pathname.match(/^\/direct\/(?:requests\/)?t\/(\d{1,40})\/?$/)?.[1]
-    const headings = list(
-      document,
-      'main header h1,main header h2,main header [role=heading],main header a[href],[role=main] header [role=heading]',
-    )
-    const titles = new Set((headings.length ? headings : list(document,
-      'main [role=button] h2, [role=main] [role=button] [role=heading]',
-    )).filter(el => !el.closest('[role=navigation],[role=log],[role=row],[role=dialog]'))
-      .map(el => el.innerText.trim()).filter(Boolean))
+    // Direct uses an account link or a button depending on the thread.
+    // Scope the title to the conversation, never the side list or message body.
+    const headingSelector = [
+      'header h1', 'header h2', 'header [role=heading]', '[role=button] h2',
+      '[role=button] [role=heading]', 'a[role=link][href] h2[dir]',
+    ].map(s => ':is(main,[role=main]) ' + s).join(',')
+    const inThread = (el: HTMLElement) =>
+      !el.closest('[role=navigation],[role=log],[role=row],[role=dialog],[role=article],article,[role=grid]')
+    const headings = list(document, headingSelector).filter(inThread)
+    const titles = new Set((headings.length ? headings : list(document, 'main header a[href]').filter(inThread))
+      .map(el => {
+        const link = el.closest<HTMLAnchorElement>('a[href]')
+        if (link && new URL(link.href, location.href).origin !== expected) return ''
+        const caption = el.querySelector<HTMLElement>('span[title]')
+        return (caption?.title || el.innerText).trim()
+      }).filter(Boolean))
     const title = titles.size === 1 ? [...titles][0] : undefined
     const time = (node: Element) => {
       const stamp = node.querySelector('time[datetime]')?.getAttribute('datetime')
@@ -296,7 +307,9 @@ export async function inspect(page: Page, origin = instagram, intent?: Navigatio
     }
     return {
       account, folder, rows, thread, title, messages, blocked, recognized, loading,
-      accountConflict: handles.size > 1, foreground: !document.hidden,
+      accountConflict: handles.size > 1, visible: !document.hidden, focused: document.hasFocus(),
+      rowEvidence: selectedRows.length > 1 ? 'ambiguous' : selectedRows.length === 1 ? 'aria' :
+        selectedRow ? 'click-route' : 'none',
       clicked, draft, selectedRow, inViewport, hints, offset,
     }
   }, { expected: origin, intent, native })

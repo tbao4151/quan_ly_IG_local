@@ -113,6 +113,12 @@ Lượt baseline chọn một dòng đã đọc có preview cuối từ shop và
 
 Đo hai lượt liên tiếp 67,02 và 67,11 giây. Tổng 844 mẫu cùng focus CRM và cùng client, viewport và region. Đếm tạm trong helper, khoảng 65 giây đầu có 37 gói, 1 SetWindowPos, 2 SetWindowRgn và 2 DWM. Khoảng 65 giây idle tiếp theo có 36 gói giống nhau, 244 lượt kiểm tra và 0 lần ghi ở cả ba loại. CPU một lõi lần hai của helper 0,070%, backend 0,885%, nhóm Agent 17,137%. Không thay heartbeat. Thanh tự động hóa do Chrome tự vẽ vẫn tồn tại ngoài vùng cắt. Không có bằng chứng vòng lặp ghi lúc idle, chưa khẳng định mất nhấp nháy trước lúc ghép.
 
+### Hotfix xác minh Direct
+
+Sau da301dc. Với một hội thoại đã đọc trên Instagram thật, khoảng 142–4.830 ms sau mở, URL thread, dòng chọn, tài khoản, nguồn và visibility đều đúng nhưng title trống. DOM có main → a[role=link][href] → h2[dir=auto] → span[title]. Selector cũ chỉ xét header hoặc nút. Bổ sung dạng liên kết cùng origin, loại vùng danh sách và nội dung tin. Duy trì bằng chứng thread và dòng chọn, không xác nhận chỉ bằng tên. Tách visible, document.hasFocus, nguồn và định danh Page. Khóa panel khi route đổi, kiểm tra lại có giới hạn khi tiêu đề đến muộn. CommandQueue giữ lỗi mở chat riêng với lỗi đã thử gửi. Log native_navigation trong service.log ghi thời lượng tích lũy, mã băm tạm theo phiên cho ID, không có tên, nội dung, đường dẫn, khóa lệnh hoặc dữ liệu đăng nhập.
+
+Lượt sau sửa chọn dòng đã đọc từ UI production Chrome headless nối Agent thật và Sheets thật. Từ sự kiện click đến highlight 9 ms, từ backend nhận đến click DOM 51 ms, URL đúng 70 ms, tiêu đề và xác minh 297 ms. Từ click UI đến panel đúng khách 323 ms, HTTP 200. Chọn trực tiếp dòng khác qua Windows UI Automation trên Instagram, backend xác nhận trong tối đa 338 ms gồm cả thời gian đo. Không mở dòng chưa đọc. Kiểm thử typecheck, lint, 77 Vitest, build, 9 E2E (31 giây) và audit 0.
+
 ## Tiếp tục sau khi cấp quyền
 
 1. Kiểm tra trạng thái Cài đặt. Nếu login_required, chủ shop đăng nhập trực tiếp, lưu username và bấm Kết nối lại. Không yêu cầu cookie, token hoặc ảnh dữ liệu khách.

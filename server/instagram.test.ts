@@ -312,6 +312,22 @@ it('ignores a numeric counter but accepts a structured numeric display name', as
   expect(state.rows.map(row => row.displayName)).toEqual(['1'])
 })
 
+it('recognizes a Direct profile-link header without relying on browser focus or message headings', async () => {
+  await page.goto(origin + '/direct/t/123/')
+  await page.setContent(buttonInbox('Primary'))
+  await page.locator('[role=button]').last().evaluate(el => el.setAttribute('aria-selected', 'true'))
+  await page.locator('main').evaluate(el => el.insertAdjacentHTML('beforeend',
+    '<a role="link" href="/buyer/"><div><h2 dir="auto"><span title="Mai Anh">Mai Anh</span></h2></div></a>' +
+    '<div role="article"><a role="link" href="/other/"><h2 dir="auto">Other</h2></a></div>'))
+  const state = await read()
+  expect(state.title).toBe('Mai Anh')
+  expect(activeRow({ ...state, focused: false })?.id).toBe(state.rows[0].id)
+  expect(activeRow({ ...state, rowEvidence: 'ambiguous' })).toBeUndefined()
+  expect(activeRow({ ...state, selectedRow: undefined })).toBeUndefined()
+  await page.locator('a[href="/buyer/"]').evaluate(el => el.remove())
+  expect((await read()).title).toBeUndefined()
+})
+
 it('detects a closed tab', async () => {
   const closed = await browser.newPage()
   await closed.goto(origin + '/direct/inbox/')

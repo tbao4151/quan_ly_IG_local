@@ -4,6 +4,7 @@ import { scrollList } from './scrollList'
 import { inboxUrl, requestsUrl, launchAgentBrowser } from './agentBrowser'
 import type { Conversation, AgentSourceState, InboxFolder, Message } from '@/types'
 import { CommandQueue, Storage } from './storage'
+import { NavigationTrace, navigationIssues, navigationIssue, type NavigationReport } from './navigationTrace'
 import { LatestNavigation, activeRow, previewVersion, uniqueTarget, type OpenRequest } from './navigation'
 import { type NavigationIntent, inspect, instagram, labels, Verification, type Visible } from './instagram'
 import { inboxError, InboxFailure, validateInbox, waitForInbox, type InboxError } from './inboxConnection'
@@ -52,7 +53,7 @@ export class Agent {
     private confirm: (conv: Conversation, order: NonNullable<Command['order']>) => Promise<void>,
     private incoming: (c: Conversation, key: string) => void,
     private localBrowser?: LocalBrowser,
-    private log?: (code: string) => void,
+    private log?: (code: string, navigation?: NavigationReport) => void,
   ) {
     this.index = new InboxIndex(store)
     this.queue = new CommandQueue(store)
@@ -87,6 +88,7 @@ export class Agent {
       selectionVersion: this.selectionVersion,
       selected: this.selected,
       unverified: this.unverified,
+      verificationError: this.verificationError,
       counts: Object.fromEntries(this.stats),
       statuses: this.statuses,
       conversations: this.conversations.map(row =>
@@ -259,6 +261,9 @@ export class Agent {
         this.confirmed = undefined
         this.selected = null
         this.activeSource = undefined
+        this.unverified = false
+        this.verificationError = undefined
+        this.selectionVersion++
         this.pages.clear()
         for (const f of folders) this.fail(f, 'IG_TAB_LOST')
       })
@@ -285,12 +290,22 @@ export class Agent {
         })
         page.on('framenavigated', (frame) => {
           if (frame === page?.mainFrame()) {
+            if (this.native && this.activeSource === f && this.confirmed && !this.commanding &&
+                !frame.url().split(/[?#]/)[0].replace(/\/$/, '').endsWith('/t/' + this.confirmed.thread)) {
+              this.selected = null
+              this.confirmed = undefined
+              this.selectionVersion++
+              this.unverified = true
+              this.verificationError = 'Đang xác minh hội thoại trên Instagram…'
+              this.publish('conversation.updated')
+            }
             this.dirty.add(f)
             if (this.native) this.scheduleRefresh()
           }
         })
         if (this.native) await page.exposeFunction('flowerActivated', () => {
           if (this.paused || this.closing || !page?.url().startsWith(this.origin + '/direct/')) return
+          if (this.pages.get(f) !== page) return
           this.activeSource = f
           this.dirty.add(f)
           this.scheduleRefresh()
@@ -328,6 +343,8 @@ export class Agent {
       }
     }
   }
+  private pageSequence = 0
+  private pageIds = new WeakMap<Page, { id: number; windowId: number | null }>()
   private observedPages = new WeakSet<Page>()
   private async observe(page: Page) {
     if (this.native && !this.observedPages.has(page)) {
@@ -335,6 +352,10 @@ export class Agent {
       // Restore the browser's native focus signal without modifying page APIs.
       const session = await page.context().newCDPSession(page)
       try {
+        if (!this.pageIds.has(page)) {
+          const info = await session.send('Browser.getWindowForTarget').catch(() => null)
+          this.pageIds.set(page, { id: ++this.pageSequence, windowId: info?.windowId ?? null })
+        }
         await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
         this.observedPages.add(page)
       } finally {
@@ -417,12 +438,12 @@ export class Agent {
   }
 
   private refreshTimer?: NodeJS.Timeout
-  private scheduleRefresh() {
+  private scheduleRefresh(delay = 70) {
     if (!this.native || this.closing || this.refreshTimer) return
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = undefined
       if (!this.busy && !this.paused && !this.closing && this.dirty.size) this.refresh()
-    }, 70)
+    }, delay)
   }
   private scanning = false
   private refresh() {
@@ -450,7 +471,9 @@ export class Agent {
       }
     }
   }
+  private recheck?: { thread: string; until: number }
   private selectionVersion = 0
+  private verificationError?: string
   private unverified = false
   private selected: string | null = null
   private confirmed?: { thread: string; row: string }
@@ -467,15 +490,24 @@ export class Agent {
     const counts = { loaded: state.rows.length, visible: state.inViewport ?? state.rows.length, observed: keys.size }
     const changed = JSON.stringify(this.stats.get(f)) !== JSON.stringify(counts)
     this.stats.set(f, counts)
-    if (!state.foreground || this.activeSource !== f) return changed
+    if (!state.visible || this.activeSource !== f) return changed
     const next = this.actual(state)
     const uncertain = !!state.thread && !next
-    if (uncertain && !this.unverified) {
-      // The URL often changes a frame before the thread heading.
-      this.dirty.add(f)
-      this.scheduleRefresh()
-    }
-    if (this.selected === next && uncertain === this.unverified && this.confirmed?.thread === state.thread) return changed
+    if (uncertain && state.thread) {
+      // SPA routes can settle before a heading outside the observed list.
+      if (this.recheck?.thread !== state.thread)
+        this.recheck = { thread: state.thread, until: Date.now() + 3000 }
+      if (Date.now() < this.recheck.until && !this.commanding) {
+        this.dirty.add(f)
+        this.scheduleRefresh(220)
+      }
+    } else this.recheck = undefined
+    const issue = uncertain ? navigationIssue(state, true, undefined,
+      state.rows.find(r => r.id === state.selectedRow)?.displayName, true) : undefined
+    const error = issue ? '[' + issue + '] ' + navigationIssues[issue] : undefined
+    if (this.selected === next && this.unverified === uncertain && error === this.verificationError &&
+        (!next || this.confirmed?.thread === state.thread)) return changed
+    this.verificationError = error
     this.confirmed = next && state.thread ? { row: next, thread: state.thread } : undefined
     this.selectionVersion++
     this.selected = next
@@ -487,8 +519,10 @@ export class Agent {
     const active = activeRow(state)
     if (active) return active.id
     const bound = this.confirmed
-    if (!state.selectedRow && bound && bound.thread === state.thread &&
-        state.rows.some(r => r.id === bound.row && r.displayName === state.title)) return bound.row
+    if (bound && state.title && bound.thread === state.thread && state.rowEvidence !== 'ambiguous' &&
+        (!state.selectedRow || state.selectedRow === bound.row) && state.folder &&
+        (state.rows.find(r => r.id === bound.row) ?? this.rows.get(state.folder)?.find(r => r.id === bound.row))
+          ?.displayName === state.title) return bound.row
     return null
   }
 
@@ -496,7 +530,7 @@ export class Agent {
     const f = this.activeSource
     ensure(this.native && f && !this.busy && !this.paused && this.confirmed?.thread === thread)
     const state = await this.read(f)
-    ensure(!this.busy && !this.paused && this.activeSource === f && state.foreground &&
+    ensure(!this.busy && !this.paused && this.activeSource === f && state.visible &&
       !validateInbox(state, this.account(), f) && state.thread === thread &&
       this.confirmed?.thread === thread && this.actual(state) === this.selected)
     const row = state.rows.find(r => r.id === this.selected && r.displayName === state.title)
@@ -546,34 +580,43 @@ export class Agent {
     if (input.intent) {
       const previous = this.lastIntent
       ensure(!previous || previous.client !== input.intent.client || previous.sequence < input.intent.sequence,
-        'Đã chọn hội thoại khác.')
+        '[IG_SUPERSEDED] Đã chọn hội thoại khác.')
       this.lastIntent = input.intent
     }
     return this.navigation.run(current => this.navigate(input, current))
   }
 
   private async navigate(input: OpenRequest, current: () => void) {
+    const trace = new NavigationTrace(input)
     const known = this.conversations.find(c => c.id === input.id && c.folder === input.source)
     ensure(known && !this.closing && !this.paused && !this.starting, 'Kiểm tra lại danh sách hội thoại.')
     const command: Command = {
       key: input.key, id: input.id, name: known.displayName, source: input.source,
       action: input.order ? 'deposit' : 'open', order: input.order,
     }
+    const page = this.pages.get(input.source)
+    const expected = !known.readOnly ? input.id : this.confirmed?.row === input.id ? this.confirmed.thread : undefined
+    let last: Visible | undefined
+    let result = 'blocked'
+    const isCurrentPage = () => !!page && this.pages.get(input.source) === page &&
+      !page.isClosed() && this.activeSource === input.source
     return this.queue.run(command, async (guard, commit) => {
       this.commanding = true
       try {
         await this.pending
         current()
-        const page = this.pages.get(input.source)
-        ensure(page && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
+        trace.mark('queue')
+        ensure(page && page === this.pages.get(input.source) && this.states.get(input.source)?.status === 'connected', 'Kiểm tra nguồn hộp thư.')
         const states = await this.checkDrafts()
+        trace.mark('drafts')
         let before = states.get(input.source)!
+        last = before
         if (known.cached && !input.order && !before.rows.some(r => r.id === known.id)) {
           ensure(!validateInbox(before, this.account(), input.source), 'Chưa xác minh nguồn.')
           const offset = this.index.offset(input.id)
           ensure(offset !== undefined, 'Hãy chọn lại từ Instagram.')
           current()
-          if (!before.foreground || this.activeSource !== input.source) await page.bringToFront()
+          if (!before.visible || this.activeSource !== input.source) await page.bringToFront()
           this.activeSource = input.source
           current()
           await scrollList(page, this.origin, offset)
@@ -586,44 +629,66 @@ export class Agent {
         }
         const row = uniqueTarget(before, this.account(), input)
         const verified = (state: Visible) =>
-          this.activeSource === input.source && state.foreground && this.actual(state) === row.id
+          isCurrentPage() && state.visible && (!expected || expected === state.thread) && this.actual(state) === row.id
         if (input.order) {
           ensure(verified(before), 'Hãy chọn đúng hội thoại để xác nhận cọc.')
           await this.confirm(row, input.order)
           const after = await this.read(input.source)
           uniqueTarget(after, this.account(), input)
           ensure(verified(after) && !after.draft, 'Hội thoại đã thay đổi. Kiểm tra lại Instagram.')
+          last = after
+          result = 'verified'
           return { id: row.id, selectionVersion: this.selectionVersion }
         }
         guard()
         current()
         if (verified(before)) {
           this.apply(input.source, before)
+          result = 'verified'
           return { id: row.id, selectionVersion: this.selectionVersion }
         }
-        if (!before.foreground || this.activeSource !== input.source) await page.bringToFront()
+        if (!before.visible || this.activeSource !== input.source) await page.bringToFront()
         this.activeSource = input.source
         current()
         guard()
+        trace.mark('page')
         if (this.actual(before) !== row.id) {
           const pressed = await this.read(input.source, { row, account: this.account().toLowerCase() })
           ensure(pressed.clicked, 'Không xác định được đúng dòng. Hãy chọn trong Instagram.')
           commit()
+          trace.mark('click')
         }
         for (let i = 0; i < 28; i++) {
           guard()
           current()
           const state = await this.read(input.source)
           current()
-          if (state.foreground && state.thread && state.title === row.displayName &&
+          last = state
+          if (state.thread && (state.thread !== before.thread || state.selectedRow === row.id)) trace.mark('route')
+          if (state.title === row.displayName) trace.mark('header')
+          if (state.visible && state.thread && state.title === row.displayName &&
               !validateInbox(state, this.account(), input.source) && verified(state)) {
             this.apply(input.source, state)
+            trace.mark('verified')
+            result = 'verified'
             return { id: row.id, selectionVersion: this.selectionVersion }
           }
           await page.waitForTimeout(i < 6 ? 45 : 160)
         }
-        throw new SafeError('Không xác minh được hội thoại vừa mở. Kiểm tra trực tiếp Instagram.')
+        const state = last!
+        const issue = navigationIssue(state, isCurrentPage(), expected, row.displayName,
+          !validateInbox(state, this.account(), input.source))
+        if (isCurrentPage() && !validateInbox(state, this.account(), input.source)) this.apply(input.source, state)
+        throw new SafeError('[' + issue + '] ' + navigationIssues[issue])
+      } catch (error) {
+        result = error instanceof SafeError ? error.message.match(/^\[(IG_[A-Z_]+)\]/)?.[1] ?? 'blocked' : 'failed'
+        throw error
       } finally {
+        const identity = page && this.pageIds.get(page)
+        const active = this.activeSource && this.pages.get(this.activeSource)
+        this.log?.('native_navigation', trace.report(identity?.id ?? 0, identity?.windowId ?? null,
+          active ? this.pageIds.get(active)?.id ?? null : null, last, expected,
+          last?.title === known.displayName, result))
         this.commanding = false
         this.dirty.add(input.source)
         this.scheduleRefresh()

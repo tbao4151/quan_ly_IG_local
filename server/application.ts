@@ -1,3 +1,4 @@
+import type { NavigationReport } from './navigationTrace'
 import { openSchema } from './navigation'
 import { NativeWindow, placement } from './native'
 import { join } from 'node:path'
@@ -32,7 +33,7 @@ export function application(options: {
   control: string
   localBrowser?: LocalBrowser
   grid?: Pick<GoogleGrid, 'read' | 'write'>
-  log: (code: string) => void
+  log: (code: string, navigation?: NavigationReport) => void
 }) {
   const { directory, port, root, control, log } = options
   let stopping = false

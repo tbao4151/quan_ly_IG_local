@@ -2,6 +2,7 @@ import { createServer } from 'node:net'
 import { mkdirSync, writeFileSync, appendFileSync, existsSync, statSync, renameSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
+import type { NavigationReport } from './navigationTrace'
 import { application } from './application'
 
 process.env.TZ = 'Asia/Ho_Chi_Minh'
@@ -10,14 +11,14 @@ const logs = join(directory, 'logs')
 mkdirSync(logs, { recursive: true })
 const lock = createServer((socket) => socket.destroy())
 const instance = join(directory, 'instance.json')
-const log = (code: string) => {
+const log = (code: string, navigation?: NavigationReport) => {
   try {
     const file = join(logs, 'service.log')
     if (existsSync(file) && statSync(file).size > 512 * 1024) renameSync(file, file + '.1')
     for (const name of [file, file + '.1']) {
       if (existsSync(name) && Date.now() - statSync(name).mtimeMs > 14 * 86400000) rmSync(name)
     }
-    appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), component: 'runtime', code }) + '\n')
+    appendFileSync(file, JSON.stringify({ at: new Date().toISOString(), component: 'runtime', code, navigation }) + '\n')
   } catch {
     /* Logging failure must not expose response bodies or prevent shutdown. */
   }
@@ -38,8 +39,8 @@ lock.listen(String.raw`\\.\pipe\flower-crm-5173`, async () => {
       root: resolve('dist'),
       port: 5173,
       control,
-      log(code) {
-        log(code)
+      log(code, navigation) {
+        log(code, navigation)
         if (code === 'stopped') {
           try {
             rmSync(instance, { force: true })
